@@ -9,17 +9,18 @@ import { clinicsData } from '@/data/clinics';
 
 const CLINIC_PHONE = '+971562968753';
 const CLINIC_WHATSAPP = '971562968753';
-import { CHAT_WS_URL, type ChatFrom, type ChatMessage, type ChatProfile } from '@/lib/chat';
+import { CHAT_URL, ChatLink, type ChatFrame, type ChatFrom, type ChatMessage, type ChatProfile } from '@/lib/chat';
 
 /**
- * Website chat widget. Talks to the chat in server/chat/ over the same site's /ws WebSocket.
+ * Website chat widget. Talks to the chat in server/chat/ through the site's own /api/chat/visitor
+ * (plain HTTP checked every few seconds, so it runs on Vercel; see ChatLink in lib/chat.ts).
  * Staff answer from the console at /crm.
  * Server address: NEXT_PUBLIC_CHAT_URL (see lib/chat.ts).
  *
  * Stage 1: the visitor fills in their details (name, mobile, email, clinic, first message).
  * Stage 2: live chat with the assistant and the clinic team.
  */
-const WS_URL = CHAT_WS_URL;
+const VISITOR_URL = `${CHAT_URL}/api/chat/visitor`;
 const VISITOR_KEY = 'noor-visitor-id';
 const STARTED_KEY = 'noor-chat-started';
 const PROFILE_KEY = 'noor-chat-profile';
@@ -72,7 +73,7 @@ export default function ChatWidget() {
   // The server turned down a booking slot (e.g. it passed while the picker was open).
   const [bookingError, setBookingError] = useState(false);
 
-  const wsRef = useRef<WebSocket | null>(null);
+  const wsRef = useRef<ChatLink | null>(null);
   const retryRef = useRef(0);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -97,33 +98,34 @@ export default function ChatWidget() {
 
   const send = useCallback((frame: object) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(frame));
+    if (ws && ws.readyState === ChatLink.OPEN) {
+      ws.send(frame);
       return true;
     }
     return false;
   }, []);
 
   const connect = useCallback(() => {
-    if (wsRef.current && wsRef.current.readyState <= WebSocket.OPEN) return;
+    if (wsRef.current && wsRef.current.readyState <= ChatLink.OPEN) return;
     shouldConnect.current = true;
     setStatus('connecting');
-    const ws = new WebSocket(`${WS_URL}?role=visitor&visitorId=${encodeURIComponent(visitorId())}&lang=${langRef.current}`);
+    const id = visitorId();
+    const ws = new ChatLink(VISITOR_URL, () => ({ visitorId: id, lang: langRef.current, page: pageRef.current }));
+    ws.fast = openRef.current;
     wsRef.current = ws;
 
     ws.onopen = () => {
       retryRef.current = 0;
       setStatus('open');
-      ws.send(JSON.stringify({ type: 'page', page: pageRef.current }));
+      ws.send({ type: 'page', page: pageRef.current });
       if (pendingProfile.current) {
-        ws.send(JSON.stringify(pendingProfile.current));
+        ws.send(pendingProfile.current);
         pendingProfile.current = null;
       }
     };
 
-    ws.onmessage = (ev) => {
-      let data: any; // eslint-disable-line @typescript-eslint/no-explicit-any
-      try { data = JSON.parse(ev.data); } catch { return; }
+    ws.onmessage = (data: ChatFrame) => {
+      if (!data || typeof data.type !== 'string') return;
       switch (data.type) {
         case 'history':
           setMessages(data.messages || []);
@@ -223,6 +225,11 @@ export default function ChatWidget() {
       document.removeEventListener('keydown', onKey);
     };
   }, [open, connect, stage]);
+
+  // Check for replies quickly while the chat is open, slowly while it is closed.
+  useEffect(() => {
+    if (wsRef.current) wsRef.current.fast = open;
+  }, [open]);
 
   useEffect(() => {
     send({ type: 'lang', lang });

@@ -1,5 +1,6 @@
-// One Node server for everything: the Next.js website, the /crm console, and the live chat
-// (REST under /api/admin/*, WebSocket at /ws). Both use the same MongoDB.
+// Local server: runs the Next.js site (which includes the /crm console and the live chat API in
+// app/api/chat + app/api/admin) with a tidy start-up banner and this computer's network address.
+// On Vercel this file isn't used; Vercel runs Next.js directly and the chat works the same way.
 //
 //   npm run dev     development (hot reload)
 //   npm run build   then
@@ -15,13 +16,12 @@ import next from 'next';
 const dev = !process.argv.includes('--prod');
 if (!dev) process.env.NODE_ENV = 'production';
 
-// Load .env.local / .env before the chat module reads process.env.
+// Load .env.local / .env before anything reads process.env.
 nextEnv.loadEnvConfig(process.cwd(), dev);
 
 const port = Number(process.env.PORT) || 3000;
 const hostname = process.env.HOST || '0.0.0.0';
 
-const chat = await import('./server/chat/index.mjs');
 // Turbopack by default, like `next dev`; pass --webpack to use webpack instead.
 const app = next({ dev, port, hostname: 'localhost', ...(process.argv.includes('--webpack') ? { webpack: true } : {}) });
 const handleNext = app.getRequestHandler();
@@ -42,10 +42,20 @@ function networkIps() {
     .map((a) => a.address);
 }
 
+/** Database check for the banner. The site still starts if MongoDB is unreachable. */
+async function chatStatus() {
+  try {
+    const chat = await import('./server/chat/index.mjs');
+    return { ok: true, ...(await chat.status()) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
 console.log(dim('\n  Starting…'));
 let info;
 try {
-  [, info] = await Promise.all([app.prepare(), chat.startChat()]);
+  [, info] = await Promise.all([app.prepare(), chatStatus()]);
 } catch (e) {
   console.error(`\n  ${red('✗')}  Could not start: ${e.message}\n`);
   process.exit(1);
@@ -61,21 +71,20 @@ function banner() {
   if (!ips.length) row(dim('➜'), 'Network', dim('not available'));
   row(teal('➜'), 'CRM', url('localhost', '/crm'));
   console.log('');
-  row(green('✓'), 'Database', `${info.db} ${dim('·')} ${info.chats} ${info.chats === 1 ? 'chat' : 'chats'}`);
-  if (info.seeded) row(yellow('!'), 'Account', `created owner "${info.seeded}", sign in at /crm and change the password`);
-  if (!info.origins.length) row(dev ? dim('·') : yellow('!'), 'Origins', dim('any site allowed (set ALLOWED_ORIGINS before going live)'));
+  if (info.ok) {
+    row(green('✓'), 'Database', `${info.db} ${dim('·')} ${info.chats} ${info.chats === 1 ? 'chat' : 'chats'}`);
+    if (info.seeded) row(yellow('!'), 'Account', `created owner "${info.seeded}", sign in at /crm and change the password`);
+  } else {
+    row(red('✗'), 'Database', `${info.error} ${dim('(the chat and CRM won’t work until this is fixed)')}`);
+  }
   console.log(dim('\n  Press Ctrl+C to stop.\n'));
 }
 
-const server = http.createServer((req, res) => {
-  if (chat.handleRequest(req, res)) return;
-  handleNext(req, res);
-});
+const server = http.createServer((req, res) => handleNext(req, res));
 
-// /ws is the chat; every other upgrade (e.g. Next's hot-reload socket in dev) goes to Next.
+// WebSocket upgrades (Next's hot-reload socket in development) go to Next.
 const nextUpgrade = typeof app.getUpgradeHandler === 'function' ? app.getUpgradeHandler() : null;
 server.on('upgrade', (req, socket, head) => {
-  if (chat.handleUpgrade(req, socket, head)) return;
   if (nextUpgrade) return nextUpgrade(req, socket, head);
   socket.destroy();
 });
@@ -87,10 +96,9 @@ server.on('error', (e) => {
 });
 server.listen(port, hostname, banner);
 
-async function shutdown() {
+function shutdown() {
   console.log(dim('\n  Stopping…'));
   server.close();
-  await chat.stopChat();
   process.exit(0);
 }
 process.on('SIGINT', shutdown);

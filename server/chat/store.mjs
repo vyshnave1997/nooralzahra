@@ -1,93 +1,133 @@
-// MongoDB storage for the chat server.
+// MongoDB storage for the live chat. Nothing important is kept in server memory, so it works on
+// Vercel, where every request may run on a different machine.
 //
 // Collections
 //   admins         { _id: username, name, role: 'owner' | 'agent', passwordHash, createdAt, lastLoginAt }
-//   sessions       { _id: sha256(token), username, exp }           (TTL index removes expired ones)
-//   conversations  { _id: visitorId, profile, lang, page, status, unread, notes, last, ... }
+//   sessions       { _id: sha256(token), username, exp }                 (TTL removes expired ones)
+//   conversations  { _id: visitorId, profile, lang, page, status, unread, notes, last, lastSeen, ... }
 //   messages       { _id: messageId, conversationId, from, text, at, by?, page?, quickReplies? }
 //   settings       { _id: 'global', autoReply }
-//
-// Conversations are also kept in memory (a clinic has hundreds, not millions), so the
-// live socket code stays synchronous. Messages are read from MongoDB on demand.
+//   events         { to: 'admins' | 'v:<visitorId>', frame, at, n }       (what browsers poll; TTL 10 min)
+//   presence       { _id: username, name, at }                            (staff with the console open)
+//   loginFailures  { _id: ip, count, until }                              (TTL)
 
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { MongoClient } from 'mongodb';
 
 const scrypt = promisify(crypto.scrypt);
+const g = globalThis;
 
-let client;
-let col;
-export const conversations = new Map(); // visitorId -> conversation
-export let settings = { autoReply: true };
-export let database; // the MongoDB Db, for other modules (crm.mjs)
-
-export async function connect(uri, dbName) {
-  client = new MongoClient(uri, { serverSelectionTimeoutMS: 15_000 });
-  await client.connect();
-  const db = client.db(dbName);
-  database = db;
-  col = {
-    admins: db.collection('admins'),
-    sessions: db.collection('sessions'),
-    conversations: db.collection('conversations'),
-    messages: db.collection('messages'),
-    settings: db.collection('settings'),
-  };
-  await Promise.all([
-    col.sessions.createIndex({ exp: 1 }, { expireAfterSeconds: 0 }),
-    col.messages.createIndex({ conversationId: 1, at: 1 }),
-    col.conversations.createIndex({ updatedAt: -1 }),
-  ]);
-  const s = await col.settings.findOne({ _id: 'global' });
-  if (s) settings = { ...settings, autoReply: s.autoReply !== false };
-  for (const doc of await col.conversations.find().toArray()) {
-    const { _id, ...rest } = doc;
-    conversations.set(_id, { id: _id, ...rest });
+/** One client per process, shared with lib/mongo.ts (same global) and kept across hot reloads. */
+function client() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error('MONGODB_URI is not set. Add it to .env.local (or the Vercel project settings).');
+  if (!g._noorMongo) {
+    g._noorMongo = new MongoClient(uri, { serverSelectionTimeoutMS: 10_000 }).connect().catch((e) => {
+      g._noorMongo = undefined;
+      throw e;
+    });
   }
-  return db.databaseName;
+  return g._noorMongo;
 }
 
-export async function close() {
-  await flushAll();
-  await client?.close();
+let col;
+let readyP;
+
+/** Connects and makes sure the indexes exist. Safe to call on every request. */
+export function ready() {
+  if (!readyP) {
+    readyP = (async () => {
+      const db = (await client()).db(process.env.MONGODB_DB || 'noorchat');
+      col = {
+        admins: db.collection('admins'),
+        sessions: db.collection('sessions'),
+        conversations: db.collection('conversations'),
+        messages: db.collection('messages'),
+        settings: db.collection('settings'),
+        events: db.collection('events'),
+        presence: db.collection('presence'),
+        failures: db.collection('loginFailures'),
+      };
+      await Promise.all([
+        col.sessions.createIndex({ exp: 1 }, { expireAfterSeconds: 0 }),
+        col.messages.createIndex({ conversationId: 1, at: 1 }),
+        col.conversations.createIndex({ updatedAt: -1 }),
+        col.conversations.createIndex({ lastSeen: -1 }),
+        col.events.createIndex({ to: 1, at: 1 }),
+        col.events.createIndex({ at: 1 }, { expireAfterSeconds: 600 }),
+        col.presence.createIndex({ at: 1 }, { expireAfterSeconds: 300 }),
+        col.failures.createIndex({ until: 1 }, { expireAfterSeconds: 0 }),
+      ]);
+      return db;
+    })().catch((e) => {
+      readyP = null;
+      throw e;
+    });
+  }
+  return readyP;
 }
 
 // ---------------------------------------------------------------- conversations
-const pending = new Map(); // id -> timer
-function persist(c) {
+const fromDoc = (d) => {
+  if (!d) return null;
+  const { _id, ...rest } = d;
+  return { id: _id, ...rest };
+};
+
+export async function getConversation(id) {
+  return fromDoc(await col.conversations.findOne({ _id: id }));
+}
+
+/** Creates the conversation unless another request just did; returns the stored one. */
+export async function insertConversation(c) {
   const { id, ...rest } = c;
-  return col.conversations.replaceOne({ _id: id }, rest, { upsert: true });
+  await col.conversations.updateOne({ _id: id }, { $setOnInsert: rest }, { upsert: true });
+  return getConversation(id);
 }
-/** Save a conversation soon (changes within 300 ms are written once). */
-export function saveConversation(c) {
-  if (pending.has(c.id)) return;
-  pending.set(c.id, setTimeout(() => {
-    pending.delete(c.id);
-    if (conversations.get(c.id) !== c) return;
-    persist(c).catch((e) => console.error('[chat] Save conversation failed:', e.message));
-  }, 300));
+
+/** Applies a MongoDB update ($set / $inc) and returns the conversation afterwards, or null. */
+export async function updateConversation(id, update) {
+  return fromDoc(await col.conversations.findOneAndUpdate({ _id: id }, update, { returnDocument: 'after' }));
 }
-async function flushAll() {
-  const ids = [...pending.keys()];
-  pending.forEach((t) => clearTimeout(t));
-  pending.clear();
-  await Promise.all(ids.map((id) => conversations.get(id) && persist(conversations.get(id)).catch(() => {})));
+
+export async function touchConversation(id, set) {
+  await col.conversations.updateOne({ _id: id }, { $set: set });
+}
+
+/** Conversations worth showing in the console (newest first). */
+export async function listConversations() {
+  const docs = await col.conversations
+    .find({ $or: [{ messageCount: { $gt: 0 } }, { 'profile.name': { $nin: ['', null] } }, { 'profile.phone': { $nin: ['', null] } }] })
+    .sort({ updatedAt: -1 })
+    .limit(2000)
+    .toArray();
+  return docs.map(fromDoc);
+}
+
+export async function allConversations() {
+  return (await col.conversations.find().sort({ updatedAt: -1 }).toArray()).map(fromDoc);
+}
+
+export async function countConversations() {
+  return col.conversations.countDocuments();
+}
+
+/** Visitors whose widget checked in during the last `ms`. */
+export async function onlineVisitorIds(ms) {
+  const since = new Date(Date.now() - ms).toISOString();
+  const docs = await col.conversations.find({ lastSeen: { $gt: since } }, { projection: { _id: 1 } }).toArray();
+  return docs.map((d) => d._id);
 }
 
 export async function deleteConversation(id) {
-  conversations.delete(id);
-  clearTimeout(pending.get(id));
-  pending.delete(id);
   await Promise.all([col.conversations.deleteOne({ _id: id }), col.messages.deleteMany({ conversationId: id })]);
 }
 
 // ---------------------------------------------------------------- messages
-export function addMessage(conversationId, m) {
+export async function addMessage(conversationId, m) {
   const { id, ...rest } = m;
-  return col.messages
-    .insertOne({ _id: id, conversationId, ...rest })
-    .catch((e) => console.error('[chat] Save message failed:', e.message));
+  await col.messages.insertOne({ _id: id, conversationId, ...rest });
 }
 
 /** The latest `limit` messages, oldest first. */
@@ -100,11 +140,75 @@ export async function allMessages() {
   return col.messages.find().sort({ conversationId: 1, at: 1 }).toArray();
 }
 
+// ---------------------------------------------------------------- live events (polled by browsers)
+// A poll asks for events newer than its last check minus this overlap (clocks and slow writes on
+// different machines); the browser drops the ones it has already seen by id.
+const OVERLAP_MS = 8_000;
+
+export async function pushEvents(list) {
+  if (!list.length) return;
+  const at = new Date();
+  await col.events.insertMany(list.map((e, n) => ({ to: e.to, frame: e.frame, at, n })), { ordered: true });
+}
+
+export async function eventsFor(to, sinceMs) {
+  const docs = await col.events
+    .find({ to, at: { $gt: new Date(sinceMs - OVERLAP_MS) } })
+    .sort({ at: 1, n: 1, _id: 1 })
+    .limit(500)
+    .toArray();
+  return docs.map((d) => ({ id: String(d._id), frame: d.frame }));
+}
+
+// ---------------------------------------------------------------- staff presence
+export async function touchStaff(username, name) {
+  await col.presence.updateOne({ _id: username }, { $set: { name: name || username, at: new Date() } }, { upsert: true });
+}
+export async function dropStaff(username) {
+  await col.presence.deleteOne({ _id: username });
+}
+export async function onlineStaff(ms) {
+  const docs = await col.presence.find({ at: { $gt: new Date(Date.now() - ms) } }).sort({ _id: 1 }).toArray();
+  return docs.map((d) => ({ username: d._id, name: d.name }));
+}
+
 // ---------------------------------------------------------------- settings
+let settingsCache = null; // { value, at }
+
+export async function getSettings() {
+  if (settingsCache && Date.now() - settingsCache.at < 5_000) return settingsCache.value;
+  const s = await col.settings.findOne({ _id: 'global' });
+  const value = { autoReply: s ? s.autoReply !== false : true };
+  settingsCache = { value, at: Date.now() };
+  return value;
+}
+
 export async function saveSettings(next) {
-  settings = { ...settings, ...next };
-  await col.settings.updateOne({ _id: 'global' }, { $set: settings }, { upsert: true });
-  return settings;
+  const value = { ...(await getSettings()), ...next };
+  await col.settings.updateOne({ _id: 'global' }, { $set: value }, { upsert: true });
+  settingsCache = { value, at: Date.now() };
+  return value;
+}
+
+// ---------------------------------------------------------------- sign-in attempts
+export async function loginBlocked(ip) {
+  const f = await col.failures.findOne({ _id: ip });
+  return !!f && f.count >= 5 && f.until > new Date();
+}
+export async function loginFailed(ip) {
+  await col.failures.updateOne(
+    { _id: ip },
+    [{
+      $set: {
+        count: { $cond: [{ $gt: ['$until', '$$NOW'] }, { $add: [{ $ifNull: ['$count', 0] }, 1] }, 1] },
+        until: new Date(Date.now() + 15 * 60_000),
+      },
+    }],
+    { upsert: true },
+  );
+}
+export async function loginOk(ip) {
+  await col.failures.deleteOne({ _id: ip });
 }
 
 // ---------------------------------------------------------------- staff accounts
@@ -126,16 +230,21 @@ const publicAdmin = (a) => a && { username: a._id, name: a.name || a._id, role: 
 /** Create the first owner account from the environment when there are no staff accounts yet. */
 export async function seedOwner(username, password) {
   if (await col.admins.countDocuments({}, { limit: 1 })) return false;
-  await col.admins.insertOne({ _id: username, name: username, role: 'owner', passwordHash: await hashPassword(password), createdAt: new Date().toISOString() });
-  return true;
+  try {
+    await col.admins.insertOne({ _id: username, name: username, role: 'owner', passwordHash: await hashPassword(password), createdAt: new Date().toISOString() });
+    return true;
+  } catch {
+    return false; // another request seeded it first
+  }
 }
 
 // Compared against when the username doesn't exist, so a wrong name takes as long as a wrong password.
-const DUMMY_HASH = hashPassword(crypto.randomBytes(12).toString('hex'));
+let dummyHash;
 
 export async function verifyLogin(username, password) {
   const a = await col.admins.findOne({ _id: username });
-  const ok = await checkPassword(password, a ? a.passwordHash : await DUMMY_HASH);
+  if (!a) dummyHash ??= hashPassword(crypto.randomBytes(12).toString('hex'));
+  const ok = await checkPassword(password, a ? a.passwordHash : await dummyHash);
   if (!a || !ok) return null;
   await col.admins.updateOne({ _id: username }, { $set: { lastLoginAt: new Date().toISOString() } });
   return publicAdmin(a);
@@ -163,6 +272,7 @@ export async function updateAdmin(username, { name, role, password }) {
 export async function deleteAdmin(username) {
   await col.admins.deleteOne({ _id: username });
   await col.sessions.deleteMany({ username });
+  await dropStaff(username);
 }
 export async function countAdmins() {
   return col.admins.countDocuments();
@@ -177,7 +287,7 @@ export async function checkOwnPassword(username, password) {
 
 // ---------------------------------------------------------------- sessions
 const tokenId = (token) => crypto.createHash('sha256').update(token).digest('hex');
-const sessionCache = new Map(); // tokenId -> { username, exp, checked }
+const sessionCache = new Map(); // tokenId -> { username, name, role, exp, checked }  (this machine only)
 
 export async function createSession(username, ms) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -186,12 +296,12 @@ export async function createSession(username, ms) {
   return token;
 }
 
-/** Session for a token, or null. Cached for a minute to keep socket frames cheap. */
+/** Session for a token, or null. Cached for 30 s, since the console checks in every few seconds. */
 export async function getSession(token) {
   if (!token || typeof token !== 'string') return null;
   const id = tokenId(token);
   const hit = sessionCache.get(id);
-  if (hit && hit.checked > Date.now() - 60_000) return hit.exp > Date.now() ? hit : null;
+  if (hit && hit.checked > Date.now() - 30_000) return hit.exp > Date.now() ? hit : null;
   const s = await col.sessions.findOne({ _id: id });
   if (!s || s.exp.getTime() < Date.now()) {
     sessionCache.delete(id);
@@ -200,6 +310,7 @@ export async function getSession(token) {
   const admin = await getAdmin(s.username);
   if (!admin) return null;
   const entry = { username: s.username, name: admin.name, role: admin.role, exp: s.exp.getTime(), checked: Date.now() };
+  if (sessionCache.size > 500) sessionCache.clear();
   sessionCache.set(id, entry);
   return entry;
 }

@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 npm run dev      # Website + live chat + /crm on localhost:3000 (node server.mjs)
-npm run dev:site # Website only (plain `next dev`, no chat)
+npm run dev:site # Same site with plain `next dev` (chat included, no banner)
 npm run build    # Production build
-npm start        # Production server (node server.mjs --prod) — run after build
+npm start        # Production server (node server.mjs --prod), after build. Vercel needs neither
 npm run lint     # Run ESLint
 ```
 
@@ -16,7 +16,7 @@ There are no tests configured in this project.
 
 ## Architecture
 
-This is a **Next.js 16 site** for Noor Alzahra Dental Clinic (Dubai), served by a **custom Node server** (`server.mjs`). That one process runs Next.js and the live chat + CRM backend (`server/chat/`): REST under `/api/admin/*`, health at `/api/chat/health`, and the chat WebSocket at `/ws`; every other request and upgrade goes to Next. Because of the WebSocket it needs a normal Node host (VPS, Render, Railway, etc.), not Vercel. `next.config.ts` no longer uses `output: 'export'`, and redirects `/chat` to `/crm`.
+This is a **Next.js 16 site** for Noor Alzahra Dental Clinic (Dubai). Everything, including the live chat and the `/crm` console, runs as plain Next.js and deploys to **Vercel** as is. The chat + CRM backend lives in `server/chat/` (plain ESM, stateless) and is served by two route handlers: `app/api/chat/[...path]` (widget: `/api/chat/visitor`, health `/api/chat/health`) and `app/api/admin/[...path]` (console: `/api/admin/live`, plus the REST endpoints under `/api/admin/*`). There are no WebSockets: browsers POST frames and poll for news every few seconds (`ChatLink` in `lib/chat.ts`). Each request may run on a different machine, so nothing lives in server memory: conversations, messages, staff presence, login attempts and a short-lived `events` feed (TTL 10 min) are all in MongoDB. Bot replies are posted just after the response with Next's `after()`. `server.mjs` is only a local wrapper around Next that prints a banner with the LAN address (`npm run dev` / `npm start`); Vercel doesn't use it. `next.config.ts` redirects `/chat` to `/crm`.
 
 Public pages live in the `app/(site)/` route group (header, footer, widgets). `app/crm/` is the staff console (chat + CRM + staff), rendered without the site chrome. Settings for everything are in `.env.local` (template `.env.example`), loaded by `server.mjs` via `@next/env` before the chat module reads them. MongoDB holds staff accounts, sessions, chats and CRM contacts; `/api/contact` also saves enquiries there (`lib/crm.ts`). Code in `server/` and `server.mjs` is plain ESM JavaScript and is excluded from ESLint.
 
@@ -93,7 +93,7 @@ Five languages: `en`, `ar` (RTL), `hi`, `ml`, `fr`. Dictionaries are in `lib/i18
 
 ### Chat widget
 
-`components/ChatWidget.tsx` connects to the chat in `server/chat/` over the site's own `/ws` WebSocket (`lib/chat.ts` defaults to the page's origin; `NEXT_PUBLIC_CHAT_URL` only overrides that). The staff console at `/crm` (`components/chat-admin/`) signs in via `/api/admin/login`; owners manage up to `MAX_STAFF` staff accounts. It only connects once a visitor opens the chat; after that it reconnects on every page load so replies from staff arrive. `openChat()` opens it from anywhere (used by the hero and CTA buttons).
+`components/ChatWidget.tsx` talks to the chat through `/api/chat/visitor` with a `ChatLink` (WebSocket-like: `onopen`, `onmessage`, `onclose`, `send`), checking every 2.5 s while the chat is open, 8 s while it's closed and 20 s in a background tab. `lib/chat.ts` uses the page's origin unless `NEXT_PUBLIC_CHAT_URL` is set. The staff console at `/crm` (`components/chat-admin/`) signs in via `/api/admin/login` and stays live through `/api/admin/live`; owners manage up to `MAX_STAFF` staff accounts. Frame types are the same as before (e.g. `message`, `typing`, `booking`, `confirm_booking`); the console also gets an `online` frame listing visitors seen in the last 30 s. Website enquiries (`lib/crm.ts`) post a `contact` event so they appear in the console straight away. The widget only connects once a visitor opens the chat; after that it reconnects on every page load so replies from staff arrive. `openChat()` opens it from anywhere (used by the hero and CTA buttons).
 
 ### Booking modal trigger
 

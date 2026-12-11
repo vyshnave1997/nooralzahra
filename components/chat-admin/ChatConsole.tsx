@@ -7,11 +7,12 @@ import Select from '@/components/ui/Select';
 import CrmView, { statusLabel, type Contact } from './CrmView';
 import Modal from './Modal';
 import { SLOTS, slotLabel, bookingDay, bookingWhen, dubaiToday, type Booking } from './appointments';
-import { CHAT_URL, CHAT_WS_URL, type ChatMessage, type ChatProfile } from '@/lib/chat';
+import { CHAT_URL, ChatLink, type ChatMessage, type ChatProfile } from '@/lib/chat';
 
 /**
  * Staff console for the website chat (served at /crm; /chat redirects there).
- * Signs in against the built-in chat API (POST /api/admin/login, server/chat/) and then works over the admin WebSocket.
+ * Signs in against the built-in chat API (POST /api/admin/login, server/chat/) and then stays live through /api/admin/live
+ * (plain HTTP checked every few seconds, so it runs on Vercel; see ChatLink in lib/chat.ts).
  */
 
 type Staff = { username: string; name: string; role: 'owner' | 'agent'; createdAt?: string; lastLoginAt?: string | null };
@@ -286,7 +287,7 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
   const [menuOpen, setMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const wsRef = useRef<WebSocket | null>(null);
+  const wsRef = useRef<ChatLink | null>(null);
   const selectedRef = useRef<string | null>(null);
   const soundRef = useRef(true);
   const convsRef = useRef(convs);
@@ -300,8 +301,8 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
 
   const send = useCallback((frame: object) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(frame));
+    if (ws && ws.readyState === ChatLink.OPEN) {
+      ws.send(frame);
       return true;
     }
     return false;
@@ -410,8 +411,25 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
         });
         break;
       case 'agents':
-        setOnline(d.staff || []);
+        // Sent with every check: only update when someone came or went.
+        setOnline((p) => (JSON.stringify(p) === JSON.stringify(d.staff || []) ? p : d.staff || []));
         break;
+      case 'online': {
+        // Visitors whose chat is open right now.
+        const ids = new Set<string>(d.ids || []);
+        setConvs((p) => {
+          let next: typeof p | null = null;
+          for (const c of Object.values(p)) {
+            const on = ids.has(c.id);
+            if (!!c.online !== on) {
+              next ??= { ...p };
+              next[c.id] = { ...c, online: on };
+            }
+          }
+          return next ?? p;
+        });
+        break;
+      }
       case 'error':
         if (d.code === 'booking') alert('That appointment time isn’t valid any more (it may have passed). Pick another day or time.');
         if (d.code === 'booking_cancel') alert('This appointment was already cancelled.');
@@ -423,21 +441,19 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
 
   // Live connection.
   useEffect(() => {
-    let ws: WebSocket | null = null;
+    let ws: ChatLink | null = null;
     let retry = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const open = () => {
       setConn('connecting');
-      ws = new WebSocket(`${CHAT_WS_URL}?role=admin&token=${encodeURIComponent(token)}`);
+      ws = new ChatLink(`${CHAT_URL}/api/admin/live`, undefined, { Authorization: `Bearer ${token}` });
       wsRef.current = ws;
       ws.onopen = () => {
         retry = 0;
         setConn('open');
       };
-      ws.onmessage = (e) => {
-        try { handlerRef.current(JSON.parse(e.data)); } catch { /* ignore bad frame */ }
-      };
+      ws.onmessage = (frame) => handlerRef.current(frame);
       const self = ws;
       ws.onclose = (e) => {
         // Only forget this socket if it is still the current one (React runs effects twice in development).

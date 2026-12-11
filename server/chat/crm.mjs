@@ -9,6 +9,7 @@ export const SOURCES = ['chat', 'booking', 'contact', 'manual', 'phone', 'walk-i
 const ACTIVITY_TYPES = ['note', 'call', 'whatsapp', 'email', 'visit', 'status', 'chat', 'booking', 'contact', 'edit'];
 
 let contacts;
+// Website enquiries (lib/crm.ts) tell the console themselves, through the `events` feed.
 export function init(db) {
   contacts = db.collection('contacts');
   return Promise.all([
@@ -217,31 +218,4 @@ export async function confirmBookingFromChat(conv, booking, by) {
 export async function cancelBookingFromChat(conv, booking, reason, by) {
   const contact = await fromChat(conv);
   return contact ? clearAppointment(contact.id, reason, by, booking) : null;
-}
-
-/**
- * Tell the console about contacts the website creates or changes (booking / contact forms).
- * Uses a MongoDB change stream (Atlas supports these); falls back to polling every 20 s.
- */
-export function watchWebsite(onContact) {
-  let since = now();
-  const poll = async () => {
-    const t = now();
-    const docs = await contacts.find({ updatedBy: 'website', updatedAt: { $gt: since } }).toArray().catch(() => []);
-    since = t;
-    docs.forEach((d) => onContact(toPublic(d)));
-  };
-  try {
-    const stream = contacts.watch([{ $match: { 'fullDocument.updatedBy': 'website' } }], { fullDocument: 'updateLookup' });
-    stream.on('change', (ch) => ch.fullDocument && onContact(toPublic(ch.fullDocument)));
-    stream.on('error', (e) => {
-      console.warn('[crm] Change stream stopped, polling instead:', e.message);
-      setInterval(poll, 20_000);
-    });
-    return 'change stream';
-  } catch (e) {
-    console.warn('[crm] Change streams unavailable, polling instead:', e.message);
-    setInterval(poll, 20_000);
-    return 'polling';
-  }
 }

@@ -1,5 +1,6 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import type { Db } from 'mongodb';
 import { getDb } from './mongo';
 
 /**
@@ -25,6 +26,21 @@ export const phoneKey = (p: string) => {
   const d = p.replace(/\D/g, '');
   return d.length >= 7 ? d.slice(-9) : ''; // last 9 digits: ignores +971 / 0 prefixes
 };
+
+/**
+ * Show the contact in the /crm console straight away: the console polls the chat's `events` feed
+ * (server/chat/store.mjs). Best effort; the Contacts tab also loads everything when opened.
+ */
+async function tellConsole(db: Db, id: string) {
+  try {
+    const doc = await db.collection('contacts').findOne({ _id: id as never });
+    if (!doc) return;
+    const { _id, phoneKey: _p, emailKey: _e, ...rest } = doc; // eslint-disable-line @typescript-eslint/no-unused-vars
+    await db.collection('events').insertOne({ to: 'admins', frame: { type: 'contact', contact: { id: String(_id), ...rest } }, at: new Date(), n: 0 });
+  } catch (e) {
+    console.error('[crm] Could not notify the console:', (e as Error).message);
+  }
+}
 
 /** Save a website enquiry as a CRM contact (new, or added to the person's existing record). */
 export async function saveLead(input: LeadInput) {
@@ -69,6 +85,7 @@ export async function saveLead(input: LeadInput) {
       { _id: existing._id },
       { $set, $addToSet: { sources: input.source }, $push: { activity: { $each: [activity], $slice: -300 } } } as never,
     );
+    await tellConsole(db, String(existing._id));
     return { saved: true as const, id: String(existing._id), created: false };
   }
 
@@ -98,5 +115,6 @@ export async function saveLead(input: LeadInput) {
     updatedBy: 'website',
     activity: [activity],
   });
+  await tellConsole(db, id);
   return { saved: true as const, id, created: true };
 }
