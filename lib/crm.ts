@@ -1,0 +1,102 @@
+import 'server-only';
+import crypto from 'node:crypto';
+import { getDb } from './mongo';
+
+/**
+ * CRM contacts, shared with the live chat (server/chat/crm.mjs uses the same
+ * collection and the same matching rule; keep the two in step).
+ * A person is matched by phone number (digits only), or by email when there is no phone.
+ */
+export type LeadInput = {
+  source: 'booking' | 'contact';
+  name?: string;
+  phone?: string;
+  email?: string;
+  clinic?: string;
+  service?: string;
+  date?: string;
+  time?: string;
+  message?: string;
+  page?: string;
+};
+
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, max) : '');
+export const phoneKey = (p: string) => {
+  const d = p.replace(/\D/g, '');
+  return d.length >= 7 ? d.slice(-9) : ''; // last 9 digits: ignores +971 / 0 prefixes
+};
+
+/** Save a website enquiry as a CRM contact (new, or added to the person's existing record). */
+export async function saveLead(input: LeadInput) {
+  const db = await getDb();
+  if (!db) return { saved: false as const, reason: 'MONGODB_URI is not set' };
+  const contacts = db.collection('contacts');
+
+  const name = clean(input.name, 80);
+  const phone = clean(input.phone, 30);
+  const email = clean(input.email, 120).toLowerCase();
+  const clinic = clean(input.clinic, 80);
+  const service = clean(input.service, 80);
+  const date = clean(input.date, 20);
+  const time = clean(input.time, 20);
+  const message = clean(input.message, 2000);
+  const pKey = phoneKey(phone);
+  if (!pKey && !email) return { saved: false as const, reason: 'no phone or email' };
+
+  const now = new Date().toISOString();
+  const what = input.source === 'booking'
+    ? `Booking request${service ? `: ${service}` : ''}${date ? ` on ${date}` : ''}${time ? ` at ${time}` : ''}${clinic ? ` (${clinic})` : ''}`
+    : 'Contact form message';
+  const activity = {
+    id: crypto.randomUUID(),
+    at: now,
+    type: input.source,
+    by: 'website',
+    text: message ? `${what}\n“${message}”` : what,
+  };
+
+  const existing = await contacts.findOne(pKey ? { phoneKey: pKey } : { emailKey: email });
+  if (existing) {
+    const $set: Record<string, unknown> = { updatedAt: now, lastActivityAt: now, updatedBy: 'website' };
+    if (name && !existing.name) $set.name = name;
+    if (phone && !existing.phone) { $set.phone = phone; $set.phoneKey = pKey; }
+    if (email && !existing.email) { $set.email = email; $set.emailKey = email; }
+    if (clinic) $set.clinic = clinic;
+    if (service) $set.interest = service;
+    if (input.source === 'booking' && (date || time)) $set.appointment = { date, time };
+    if (existing.status === 'lost') $set.status = 'new';
+    await contacts.updateOne(
+      { _id: existing._id },
+      { $set, $addToSet: { sources: input.source }, $push: { activity: { $each: [activity], $slice: -300 } } } as never,
+    );
+    return { saved: true as const, id: String(existing._id), created: false };
+  }
+
+  const id = crypto.randomUUID();
+  await contacts.insertOne({
+    _id: id as never,
+    name,
+    phone,
+    phoneKey: pKey,
+    email,
+    emailKey: email,
+    clinic,
+    interest: service,
+    status: 'new',
+    source: input.source,
+    sources: [input.source],
+    owner: null,
+    followUpAt: null,
+    appointment: input.source === 'booking' && (date || time) ? { date, time } : null,
+    notes: '',
+    tags: [],
+    conversationId: null,
+    page: clean(input.page, 200),
+    createdAt: now,
+    updatedAt: now,
+    lastActivityAt: now,
+    updatedBy: 'website',
+    activity: [activity],
+  });
+  return { saved: true as const, id, created: true };
+}
