@@ -1,13 +1,19 @@
 import { clinicsData } from '@/data/clinics';
+import { dentistsData, doctorSlug } from '@/data/dentists';
 import { servicesData } from '@/data/services';
 import en from '@/lib/i18n/en';
-import { DEFAULT_DESCRIPTION, EMAIL, HOURS_TEXT, PHONE, SITE_NAME, SITE_URL, WHATSAPP } from '@/lib/seo';
+import { AREAS_SERVED, DEFAULT_DESCRIPTION, EMAIL, HOURS_TEXT, PHONE, SITE_NAME, SITE_URL, WHATSAPP } from '@/lib/seo';
 
 /** Plain-text guides for AI assistants (llmstxt.org format), built from the site's own data. */
 const u = (p: string) => `${SITE_URL}${p}`;
 const dental = servicesData.filter((s) => s.category !== 'medical');
 const medical = servicesData.filter((s) => s.category === 'medical');
-const clinics = clinicsData.filter((c) => c.address);
+
+/** Degrees only (the qualification line also repeats job titles). */
+const degrees = (q: string) => {
+  const list = q.split(' / ').filter((x) => /Bachelor|Master|BDS|MDS|MBBS|Fellowship|Diploma/.test(x));
+  return list.length ? ` ${list.join('; ')}.` : '';
+};
 
 function facts() {
   return [
@@ -22,8 +28,19 @@ function facts() {
     '',
     '## Clinics',
     '',
-    ...clinics.map((c) => `- ${c.name}: ${c.address}. Phone ${c.phone}.${c.mapUrl ? ` Map: ${c.mapUrl}` : ''}`),
-    `- More clinics are opening; see ${u('/branches')}.`,
+    ...clinicsData
+      .filter((c) => c.address || c.area.en)
+      .map((c) =>
+        c.address
+          ? `- ${c.name} (${c.area.en}): ${c.address}. Phone ${c.phone}.${c.mapUrl ? ` Map: ${c.mapUrl}` : ''}`
+          : `- ${c.name} (${c.area.en}): address coming soon. Phone ${c.phone}.`,
+      ),
+    ...(clinicsData.some((c) => c.openingSoon) ? [`- A further clinic is opening soon; see ${u('/branches')}.`] : []),
+    `- Areas served: ${AREAS_SERVED.join(', ')} and the rest of Dubai.`,
+    '',
+    '## Doctors',
+    '',
+    ...dentistsData.map((d) => `- [${d.name}](${u(`/dentists#${doctorSlug(d.name)}`)}): ${d.role}.${degrees(d.qualification)}`),
   ];
 }
 
@@ -48,7 +65,7 @@ export function llmsTxt() {
     `- [Home](${u('/')}): overview, opening hours, treatments and the team`,
     `- [All services](${u('/services')})`,
     `- [Our clinics](${u('/branches')}): addresses, maps and directions`,
-    `- [Our dentists](${u('/dentists')}): the dental team and their specialties`,
+    `- [Our doctors](${u('/dentists')}): the dentists and GP, with qualifications and bios`,
     `- [About us](${u('/about')})`,
     `- [FAQ](${u('/faq')})`,
     `- [Patient reviews](${u('/testimonials')})`,

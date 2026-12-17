@@ -7,7 +7,7 @@ import LanguageProvider, { languageBootScript } from "@/components/LanguageProvi
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Noor Alzahra Dental Clinic Dubai | Dentist in Deira & Al Fahidi',
+    default: 'Noor Alzahra Dental Clinic Dubai | Dentist & GP in Deira, Al Fahidi & Dubai Internet City',
     template: '%s | Noor Alzahra Dental Clinic Dubai',
   },
   description: DEFAULT_DESCRIPTION,
@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   creator: SITE_NAME,
   publisher: SITE_NAME,
   category: 'health',
+  // Local search: the clinics are in Dubai (emirate code AE-DU).
+  other: { 'geo.region': 'AE-DU', 'geo.placename': 'Dubai', 'geo.country': 'AE' },
   formatDetection: { telephone: true, email: true, address: true },
   robots: {
     index: true,

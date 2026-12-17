@@ -1,4 +1,5 @@
-import { pageMeta } from '@/lib/seo';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, pageMeta } from '@/lib/seo';
 
 export const metadata = pageMeta({
   path: '/about',
@@ -8,5 +9,10 @@ export const metadata = pageMeta({
 });
 
 export default function AboutLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'About us', path: '/about' }])} />
+      {children}
+    </>
+  );
 }

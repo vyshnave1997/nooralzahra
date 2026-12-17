@@ -8,11 +8,11 @@ import ClinicCard from './ClinicCard';
 import { useI18n } from './LanguageProvider';
 import { openChat } from './ChatWidget';
 
-const TEAM: { slug: string; name: string; img: string; role: 'founder' | 'directorBranch' | 'orthodontist' | 'perio' | 'general' }[] = [
+const TEAM: { slug: string; name: string; img: string; role: 'founder' | 'directorBranch' | 'orthodontist' | 'perio' | 'general' | 'gp' | 'directorInternetCity' }[] = [
   { slug: 'dr-deviprabha', name: 'Dr. Deviprabha', img: '/images/DOC/devi.jpeg', role: 'founder' },
   { slug: 'dr-arya-n-s', name: 'Dr. Arya N S', img: '/images/DOC/DR-ARYA-e1777893641789.webp', role: 'directorBranch' },
-  { slug: 'dr-jyotsna-verma', name: 'Dr. Jyotsna Verma', img: '/images/DOC/dr.jyotsna-verma', role: 'orthodontist' },
-  { slug: 'dr-malini-thomas', name: 'Dr. Malini Thomas', img: '/images/DOC/dr-malini', role: 'perio' },
+  { slug: 'dr-aparna-s', name: 'Dr. Aparna S.', img: '/images/DOC/dr-aparna-s.webp', role: 'directorInternetCity' },
+  { slug: 'dr-almass-ahamed', name: 'Dr. Almass Ahamed', img: '/images/DOC/dr-almass-ahamed.webp', role: 'gp' },
   { slug: 'dr-beema-thasneem', name: 'Dr. Beema Thasneem', img: '/images/DOC/Dr.-Beema-Thasneem.webp', role: 'general' },
   { slug: 'dr-henna-km', name: 'Dr. Henna KM', img: '/images/DOC/Dr-Henna-KM.webp', role: 'general' },
   { slug: 'dr-ajisa', name: 'Dr. Ajisa', img: '/images/DOC/Dr.Ajisa.webp', role: 'general' },

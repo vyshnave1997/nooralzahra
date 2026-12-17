@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { clinicsData } from '@/data/clinics';
-import type { ServiceData } from '@/data/services';
+import type { Doctor } from '@/data/dentists';
+import { doctorSlug } from '@/data/dentists';
+import { servicesData, type ServiceData } from '@/data/services';
 
 /**
  * SEO settings shared by every page, the sitemap, robots.txt, llms.txt and the JSON-LD.
@@ -25,7 +27,7 @@ export const LANGS = ['en', 'ar', 'hi', 'ml', 'fr'] as const;
 const LOCALES: Record<(typeof LANGS)[number], string> = { en: 'en_AE', ar: 'ar_AE', hi: 'hi_IN', ml: 'ml_IN', fr: 'fr_FR' };
 
 export const DEFAULT_DESCRIPTION =
-  'Dental clinic in Dubai with clinics in Al Fahidi (near Al Ghubaiba Metro) and Deira. Hollywood smile, veneers, teeth whitening, implants, braces and aligners, root canal, children’s dentistry, plus a GP and blood tests. Open every day, 10 AM – 10:30 PM. Care in English, Arabic, Hindi, Malayalam and French.';
+  'Dental and medical clinic in Dubai with clinics in Al Fahidi (near Al Ghubaiba Metro), Deira and Dubai Internet City. Hollywood smile, veneers, teeth whitening, implants, braces and aligners, root canal, children’s dentistry, plus a GP and blood tests. Open every day, 10 AM – 10:30 PM. Care in English, Arabic, Hindi, Malayalam and French.';
 
 /** Site-wide search terms (English and Arabic, Dubai-focused). */
 export const SITE_KEYWORDS = [
@@ -33,17 +35,20 @@ export const SITE_KEYWORDS = [
   'family dentist Dubai', 'emergency dentist Dubai', 'dentist open late Dubai', 'dentist open every day Dubai',
   'dental clinic Deira', 'dentist Deira', 'dental clinic Al Fahidi', 'dentist Bur Dubai', 'dental clinic Al Souq Al Kabeer',
   'dentist near Al Ghubaiba Metro', 'dental clinic Al Daghaya', 'dentist near me Dubai',
+  'dental clinic Dubai Internet City', 'dentist Dubai Internet City', 'dentist DIC Dubai', 'clinic in Dubai Internet City',
+  'GP Dubai Internet City', 'doctor Dubai Internet City', 'dentist Al Sufouh', 'dentist near Dubai Media City', 'dentist Al Barsha',
   'Hollywood smile Dubai', 'veneers Dubai', 'smile makeover Dubai', 'teeth whitening Dubai',
   'dental implants Dubai', 'braces Dubai', 'clear aligners Dubai', 'orthodontist Dubai',
   'root canal treatment Dubai', 'pediatric dentist Dubai', 'kids dentist Dubai', 'teeth cleaning Dubai',
   'scaling and polishing Dubai', 'tooth extraction Dubai', 'wisdom tooth removal Dubai', 'dentures Dubai',
   'dental crowns Dubai', 'dental bridges Dubai', 'tooth filling Dubai', 'cosmetic dentistry Dubai',
   'general practitioner Dubai', 'GP clinic Deira', 'family doctor Dubai', 'blood test Dubai', 'blood test Deira',
-  'medical laboratory Dubai', 'medical clinic Deira',
+  'medical laboratory Dubai', 'medical clinic Deira', 'female dentist Dubai', 'female doctor Dubai', 'lady doctor Dubai',
+  'dentist open on weekends Dubai', 'walk-in dental clinic Dubai',
   'Arabic speaking dentist Dubai', 'Hindi speaking dentist Dubai', 'Malayalam speaking dentist Dubai', 'French speaking dentist Dubai',
   'Noor Alzahra', 'Noor Al Zahra dental clinic', 'Noor Alzahra clinic Dubai',
   'عيادة أسنان دبي', 'طبيب أسنان في دبي', 'عيادة أسنان ديرة', 'ابتسامة هوليود دبي', 'تبييض الأسنان دبي',
-  'زراعة الأسنان دبي', 'تقويم الأسنان دبي', 'عيادة نور الزهراء',
+  'زراعة الأسنان دبي', 'تقويم الأسنان دبي', 'عيادة نور الزهراء', 'عيادة أسنان مدينة دبي للإنترنت', 'طبيب عام دبي', 'طبيبة أسنان دبي',
 ];
 
 /** Extra search terms for each service page. */
@@ -103,6 +108,12 @@ export function pageMeta({ path, title, description, keywords = [], image = OG_I
   };
 }
 
+/** Neighbourhoods the clinics serve (structured data and llms.txt). */
+export const AREAS_SERVED = [
+  'Al Fahidi', 'Bur Dubai', 'Al Souq Al Kabeer', 'Al Ghubaiba', 'Deira', 'Al Daghaya', 'Al Ras',
+  'Dubai Internet City', 'Dubai Media City', 'Al Sufouh', 'Al Barsha', 'Dubai Marina',
+];
+
 // ---------------------------------------------------------------- JSON-LD
 const abs = (p: string) => (p.startsWith('http') ? p : `${SITE_URL}${p}`);
 export const ORG_ID = `${SITE_URL}/#organization`;
@@ -136,6 +147,8 @@ export function organizationLd() {
         addressCountry: 'AE',
       },
       ...(c.mapUrl ? { hasMap: c.mapUrl } : {}),
+      ...(c.geo ? { geo: { '@type': 'GeoCoordinates', latitude: c.geo.lat, longitude: c.geo.lng } } : {}),
+      ...(c.instagramUrl ? { sameAs: [c.instagramUrl] } : {}),
       openingHoursSpecification: openingHours,
       medicalSpecialty: ['Dentistry', 'PrimaryCare'],
       availableLanguage: ['English', 'Arabic', 'Hindi', 'Malayalam', 'French'],
@@ -156,7 +169,17 @@ export function organizationLd() {
     telephone: PHONE,
     email: EMAIL,
     sameAs: SOCIAL,
-    areaServed: { '@type': 'City', name: 'Dubai' },
+    areaServed: [{ '@type': 'City', name: 'Dubai' }, ...AREAS_SERVED.map((name) => ({ '@type': 'Place', name: `${name}, Dubai` }))],
+    knowsAbout: servicesData.map((x) => x.title),
+    knowsLanguage: ['en', 'ar', 'hi', 'ml', 'fr'],
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: 'Dental and medical services',
+      itemListElement: servicesData.map((x) => ({
+        '@type': 'Offer',
+        itemOffered: { '@type': 'MedicalProcedure', name: x.title, url: `${SITE_URL}/services/${x.slug}` },
+      })),
+    },
     medicalSpecialty: ['Dentistry', 'PrimaryCare'],
     openingHoursSpecification: openingHours,
     priceRange: 'AED',
@@ -218,5 +241,30 @@ export function serviceLd(s: ServiceData) {
     howPerformed: s.procedure.join(' '),
     procedureType: s.category === 'medical' ? 'https://schema.org/DiagnosticProcedure' : 'https://schema.org/TherapeuticProcedure',
     provider: { '@id': ORG_ID },
+  };
+}
+
+/** The doctors on /dentists, for search engines and AI assistants. */
+export function teamLd(doctors: Doctor[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `Doctors at ${SITE_NAME}`,
+    itemListElement: doctors.map((d, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'Person',
+        '@id': `${SITE_URL}/dentists#${doctorSlug(d.name)}`,
+        name: d.name,
+        jobTitle: d.role,
+        image: abs(d.image),
+        url: `${SITE_URL}/dentists#${doctorSlug(d.name)}`,
+        description: d.bio.split('\n')[0].slice(0, 400),
+        ...(d.certifications.length ? { knowsAbout: d.certifications } : {}),
+        ...(d.qualification ? { hasCredential: d.qualification.split(' / ').map((q) => ({ '@type': 'EducationalOccupationalCredential', name: q })) } : {}),
+        worksFor: { '@id': ORG_ID },
+      },
+    })),
   };
 }

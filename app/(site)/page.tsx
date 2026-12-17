@@ -6,7 +6,7 @@ import { DEFAULT_DESCRIPTION, pageMeta } from '@/lib/seo';
 
 export const metadata = pageMeta({
   path: "/",
-  title: "Noor Alzahra Dental Clinic Dubai | Dentist in Deira & Al Fahidi",
+  title: "Noor Alzahra Dental Clinic Dubai | Dentist & GP in Deira, Al Fahidi & Dubai Internet City",
   description: DEFAULT_DESCRIPTION,
   absoluteTitle: true,
 });

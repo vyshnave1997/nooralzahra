@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import JsonLd from '@/components/JsonLd';
 import ContactForm from '@/components/ContactForm';
-import { pageMeta } from '@/lib/seo';
+import { breadcrumbLd, pageMeta } from '@/lib/seo';
 
 export const metadata = pageMeta({
   path: "/contact",
@@ -12,6 +13,7 @@ export const metadata = pageMeta({
 export default function Contact() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Contact', path: '/contact' }])} />
       <section id="subheader" className="bg-color-op-1 text-center">
         <div className="container relative z-2">
           <div className="row align-items-center">

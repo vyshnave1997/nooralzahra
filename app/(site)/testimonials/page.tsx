@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { pageMeta } from '@/lib/seo';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, pageMeta } from '@/lib/seo';
 
 export const metadata = pageMeta({
   path: "/testimonials",
@@ -11,6 +12,7 @@ export const metadata = pageMeta({
 export default function Testimonials() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Patient reviews', path: '/testimonials' }])} />
       <section id="subheader" className="bg-color-op-1 text-center">
         <div className="container relative z-2">
           <div className="row align-items-center">

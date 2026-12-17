@@ -90,9 +90,11 @@ const fr: Dict = {
     roles: {
       founder: 'Cofondatrice et directrice médicale',
       directorBranch: 'Directrice médicale, clinique Al Ghubaiba',
+      directorInternetCity: 'Directrice médicale, clinique Internet City',
       orthodontist: 'Orthodontiste spécialiste',
       perio: 'Parodontiste et implantologue',
       general: 'Chirurgienne-dentiste',
+      gp: 'Médecin généraliste, clinique Internet City',
     },
   },
   sister: {

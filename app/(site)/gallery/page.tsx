@@ -1,5 +1,6 @@
 import GalleryClient from './GalleryClient';
-import { pageMeta } from '@/lib/seo';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, pageMeta } from '@/lib/seo';
 
 export const metadata = pageMeta({
   path: "/gallery",
@@ -9,5 +10,10 @@ export const metadata = pageMeta({
 });
 
 export default function GalleryPage() {
-  return <GalleryClient />;
+  return (
+    <>
+      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Gallery', path: '/gallery' }])} />
+      <GalleryClient />
+    </>
+  );
 }

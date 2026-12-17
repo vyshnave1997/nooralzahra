@@ -88,9 +88,11 @@ const en = {
     roles: {
       founder: 'Co-founder and medical director',
       directorBranch: 'Medical director, Al Ghubaiba branch',
+      directorInternetCity: 'Medical director, Internet City branch',
       orthodontist: 'Specialist orthodontist',
       perio: 'Periodontist and implantologist',
       general: 'General dentist',
+      gp: 'General practitioner (GP), Internet City branch',
     },
   },
   sister: {
