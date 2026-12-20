@@ -65,7 +65,7 @@ export default function RootLayout({
         <link href="/css/style.css?v=2" rel="stylesheet" type="text/css" />
         <link id="colors" href="/css/colors/scheme-01.css" rel="stylesheet" type="text/css" />
         <link href="/fonts/nz/fonts.css?v=2" rel="stylesheet" type="text/css" />
-        <link href="/css/noor-theme.css?v=28" rel="stylesheet" type="text/css" />
+        <link href="/css/noor-theme.css?v=30" rel="stylesheet" type="text/css" />
         <script
           dangerouslySetInnerHTML={{
             __html: `

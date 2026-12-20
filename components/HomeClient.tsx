@@ -123,7 +123,7 @@ export default function HomeClient() {
   const { t } = useI18n();
   const heroRef = useRef<HTMLElement>(null);
 
-  // On phones the floating chat and social buttons stay hidden until 80% of the hero has been scrolled past (measured below the sticky header).
+  // On phones the Instagram and TikTok buttons stay hidden (chat and WhatsApp always show) until 80% of the hero has been scrolled past (measured below the sticky header).
   useEffect(() => {
     const hero = heroRef.current;
     if (!hero) return;

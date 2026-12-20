@@ -114,7 +114,7 @@ export function welcome(lang, name) {
   const t = pick(lang);
   return {
     text: t.welcome(name).replace(/\s+([!！])/, '$1'),
-    quickReplies: QUICK_IDS.map((id) => ({ id, label: t.chips[id] })),
+    quickReplies: suggestions(lang),
   };
 }
 
@@ -131,11 +131,15 @@ export function keywordId(text) {
   return FAQ.find((q) => q.match.test(text))?.id || null;
 }
 
+/** All the tappable questions, for the welcome and for when the assistant has no answer. */
+export function suggestions(lang, without = []) {
+  return QUICK_IDS.filter((id) => !without.includes(id)).map((id) => ({ id, label: quickLabel(lang, id) }));
+}
+
 /** Tappable questions shown under an answer, so the visitor can carry on without typing. */
 export function followUps(lang, id) {
   if (id === 'book' || id === 'team' || id === 'thanks') return null; // the next step is already clear
-  const ids = id === 'hello' ? QUICK_IDS : ['book', 'prices', 'insurance', 'team'].filter((x) => x !== id);
-  return ids.map((x) => ({ id: x, label: quickLabel(lang, x) }));
+  return suggestions(lang, [id]);
 }
 
 // ---- appointment requests (date YYYY-MM-DD, time HH:MM, Dubai time) ----

@@ -1644,12 +1644,13 @@ html[dir="rtl"] .nz-hero-links a:hover::after { transform: translateX(-2px); }
   .nz-contacts-grid p { margin-bottom: 2px; }
 }
 @media (max-width: 640px) {
-  /* The floating buttons would cover the hero's own buttons, so they appear after the hero (class set by HomeClient). */
-  body.nz-at-hero .sticky-socials,
-  body.nz-at-hero .nz-chat:not(:has(.nz-chat-panel.is-open)) { visibility: hidden; opacity: 0; }
-  .sticky-socials, .nz-chat { transition: opacity .2s ease; }
-  /* One row at the bottom, beside the chat button. */
-  .sticky-socials { flex-direction: row; align-items: center; gap: 10px; bottom: 21px !important; right: 84px !important; }
+  /* Chat and WhatsApp always show. Instagram and TikTok appear after 80% of the hero (class set by HomeClient). */
+  body.nz-at-hero .sticky-social-item:is(.instagram, .tiktok) { visibility: hidden; opacity: 0; }
+  /* Room under the hero's own links for the two buttons, and a chat button that stands out on the dark hero. */
+  .nz-hero.nz-hero-full { padding-bottom: 88px; }
+  body.nz-at-hero .nz-chat-launch { background: var(--nz-teal-deep); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 14px 30px -12px rgba(0, 0, 0, .6); }
+  /* One row at the bottom, WhatsApp next to the chat button. */
+  .sticky-socials { flex-direction: row-reverse; align-items: center; gap: 10px; bottom: 21px !important; right: 84px !important; }
   html[dir="rtl"] .sticky-socials { right: auto !important; left: 84px !important; }
   .sticky-social-item { width: 46px; height: 46px; font-size: 22px; }
   .nz-wa { position: static; }

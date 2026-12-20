@@ -339,7 +339,7 @@ async function handleVisitor(out, v, f) {
         if (await botActive(c)) {
           await patch(out, c, { ackSent: true });
           const topic = bot.keywordId(opening);
-          if (!(topic && botAnswer(out, c, topic))) botSay(out, c, bot.ack(c.lang));
+          if (!(topic && botAnswer(out, c, topic))) botSay(out, c, bot.ack(c.lang), bot.suggestions(c.lang, ['team']));
         }
       } else if (first && c.messageCount === 0 && (await botActive(c))) {
         const w = bot.welcome(c.lang, c.profile.name.split(' ')[0]);
@@ -365,7 +365,7 @@ async function handleVisitor(out, v, f) {
         if (topic && botAnswer(out, c, topic)) { /* answered */ }
         else if (!c.ackSent) {
           await patch(out, c, { ackSent: true });
-          botSay(out, c, bot.ack(c.lang));
+          botSay(out, c, bot.ack(c.lang), bot.suggestions(c.lang, ['team']));
         }
       }
       return;
@@ -386,7 +386,7 @@ async function handleVisitor(out, v, f) {
       await patch(out, c, { booking: { ...b, status: 'requested', requestedAt: now() } });
       await addMessage(out, c, 'visitor', bot.bookingSummary(c.lang, b.date, b.time, b.service), { page: c.page, kind: 'booking_request', booking: b });
       // Always confirm: the visitor took an explicit step, even if staff already joined.
-      botSay(out, c, bot.bookingDone(c.lang, b.date, b.time, b.service));
+      botSay(out, c, bot.bookingDone(c.lang, b.date, b.time, b.service), bot.suggestions(c.lang, ['book', 'emergency']));
       await crmUpdate(out, 'Chat booking', crm.bookingFromChat(c, b));
       return;
     }
@@ -467,6 +467,8 @@ function reopenSet(out, c) {
 /** Confirm (or move) the chat's appointment and tell the visitor in their language. */
 async function confirmInChat(out, c, b, by) {
   const prev = c.booking;
+  // Pressed twice, or by two people: the visitor already has this confirmation.
+  if (prev?.status === 'confirmed' && prev.date === b.date && prev.time === b.time && (!b.service || prev.service === b.service)) return;
   const moved = prev?.status === 'confirmed' && (prev.date !== b.date || prev.time !== b.time);
   await patch(out, c, {
     ...reopenSet(out, c),

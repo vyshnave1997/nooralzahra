@@ -53,7 +53,7 @@ export const FAQ = [
     },
   },
   { id: 'prices', match: /\b(price|prices|cost|costs|how much|fee|fees|charges?|aed|prix|tarifs?|coût|combien)\b|سعر|أسعار|تكلفة|بكم|كم يكلف|कीमत|खर्च|कितने का|ചെലവ്|നിരക്ക്|എത്രയാ/i },
-  { id: 'book', match: /\b(book|booking|appointments?|schedule|reserve|rendez-vous|réserver)\b|موعد|حجز|अपॉइंटमेंट|बुक|അപ്പോയിന്റ്മെന്റ്|ബുക്ക്/i },
+  { id: 'book', match: /\b(book|booking|app?oi\w*m[ae]n\w*|appt|schedule|reserve|rendez-vous|réserver)\b|موعد|حجز|अपॉइंटमेंट|बुक|അപ്പോയിന്റ്മെന്റ്|ബുക്ക്/i },
   { id: 'hours', match: /\b(hours?|open(ing)?|close|closing|timings?|friday|sunday|weekends?|horaires?|ouverte?s?|dimanche)\b|ساعات|دوام|متى|وقت|الجمعة|समय|खुल|रविवार|സമയം|തുറ|ഞായർ/i },
   {
     id: 'contact',

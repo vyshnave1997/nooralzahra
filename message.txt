@@ -1,0 +1,53 @@
+Hello Mr. Rajith,
+
+The new Noor Alzahra website and the clinic CRM are ready for you to review.
+
+Website: https://nooralzahra.ae
+CRM (staff login): https://nooralzahra.ae/crm
+
+I will send your login details separately.
+
+
+WEBSITE
+
+- New design that works on phones, tablets and computers
+- Five languages: English, Arabic, Hindi, Malayalam and French
+- Pages for treatments, dentists, clinics, gallery and contact
+- All three clinics, each with its own address, map, phone and WhatsApp number
+- Online appointment booking form and contact form
+- Live chat with automatic answers to common questions, such as opening hours, prices, insurance and treatments
+- If nobody is available to reply, the chat collects the patient's details and preferred appointment time
+- Set up for Google search
+
+
+CRM
+
+- Dashboard with charts: new customers, appointments and the most requested treatments
+- Inbox: website chats, booking forms and contact forms in one place
+- Accept, reschedule or cancel appointments. Patients using the website chat are told there, and for others a WhatsApp message is prepared for you
+- Customer list with status, notes, follow-up dates and history
+- Staff accounts for each branch (up to 10). Staff see only their own branch, and you see everything
+- Sound and popup when a new message arrives
+- Message translation, for example type in English and send in Arabic
+- Export to Excel, plus a full backup for the admin
+- Can be installed on a phone or computer like an app
+- Short guided tour at the first login, and a Help center
+
+
+HOW TO START
+
+1. Open the CRM link and sign in.
+2. Follow the short tour.
+3. Change your password in Settings.
+4. Go to Staff and add an account for each branch.
+
+
+PLEASE CHECK
+
+- Clinic addresses, phone numbers and opening hours
+- Doctors' names, photos and details
+- Treatments and all text on the website
+
+Please send me any changes you would like, and I will update them.
+
+Thank you.

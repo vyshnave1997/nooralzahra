@@ -333,7 +333,13 @@ export default function ChatWidget() {
     if (send({ type: 'message', text: value, page: pathname })) setText('');
   };
 
-  const quickReply = (id: string) => send({ type: 'quick_reply', id });
+  const chipRef = useRef('');
+  const [chipUsed, setChipUsed] = useState(''); // the message whose question was tapped: a second tap would ask it twice
+  const quickReply = (id: string) => {
+    if (!last || chipRef.current === last.id || !send({ type: 'quick_reply', id })) return;
+    chipRef.current = last.id;
+    setChipUsed(last.id);
+  };
 
   const onType = (v: string) => {
     setText(v);
@@ -357,7 +363,7 @@ export default function ChatWidget() {
     },
   });
 
-  const chips = last && last.from === 'bot' && last.quickReplies?.length ? last.quickReplies : null;
+  const chips = last && last.from === 'bot' && last.id !== chipUsed && last.quickReplies?.length ? last.quickReplies.filter((c) => c.label) : null;
   const statusText =
     status === 'offline' ? t.chat.statusOffline
       : status === 'open' ? (agents ? t.chat.statusTeamOnline : t.chat.statusOnline)

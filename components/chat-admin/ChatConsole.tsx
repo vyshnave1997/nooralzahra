@@ -720,7 +720,10 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
     .catch((e) => alert(e.message));
 
   /** Accept a booking form as requested. When that isn't possible (no time given, or it has passed) the customer opens. */
+  const accepting = useRef(new Set<string>());
   const accept = async (c: Contact) => {
+    if (accepting.current.has(c.id)) return; // clicked twice
+    accepting.current.add(c.id);
     const chat = !!c.conversationId && !!convs[c.conversationId];
     try {
       const contact = await acceptAppointment(c, token, chat);
@@ -729,6 +732,8 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
     } catch (e) {
       alert((e as Error).message);
       showContact(c.id);
+    } finally {
+      accepting.current.delete(c.id);
     }
   };
 
@@ -1563,7 +1568,13 @@ function BookingCard({
   const shown = b && state !== 'requested' ? b : request;
   // A time picked in the chat itself comes without details: show what they told us at the start.
   const info = details || { ...conv.profile, message: '' };
-  const confirm = (x: Booking) => send({ type: 'confirm_booking', visitorId: conv.id, ...x });
+  const [sent, setSent] = useState(false); // shows at once that the click worked, while the server answers
+  const confirm = (x: Booking) => {
+    if (sent || !send({ type: 'confirm_booking', visitorId: conv.id, ...x })) return false;
+    setSent(true);
+    setTimeout(() => setSent(false), 8000);
+    return true;
+  };
 
   return (
     <div className={`ca-book${compact ? ' is-compact' : ''}${state === 'confirmed' ? ' is-confirmed' : ''}${state === 'cancelled' ? ' is-cancelled' : ''}`}>
@@ -1583,7 +1594,7 @@ function BookingCard({
 
       {state === 'requested' && (
         <div className="ca-book-actions">
-          <button type="button" className="ca-btn ca-btn-primary ca-btn-sm" onClick={() => confirm(request)}>Confirm</button>
+          <button type="button" className="ca-btn ca-btn-primary ca-btn-sm" disabled={sent} onClick={() => confirm(request)}>{sent ? 'Confirming…' : 'Confirm'}</button>
           <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setDialog('change')}>Change time</button>
           <button type="button" className="ca-btn ca-btn-danger ca-btn-sm" onClick={() => setDialog('cancel')}>Cancel</button>
         </div>

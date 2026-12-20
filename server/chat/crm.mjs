@@ -234,7 +234,7 @@ export async function setAppointment(id, { date, time, service }, by) {
   const what = service ? ` · ${service}` : '';
   if (old?.date && (old.date !== date || time24(old.time) !== time)) {
     log.push(activityItem('booking', `Appointment rescheduled: ${old.date} ${old.time} → ${date} at ${time}${what}`, by));
-  } else {
+  } else if (!old?.confirmed) {
     log.push(activityItem('booking', `Appointment confirmed: ${date} at ${time}${what}`, by));
   }
   await contacts.updateOne({ _id: id }, { $set, $push: { activity: { $each: log, $slice: -300 } } });
