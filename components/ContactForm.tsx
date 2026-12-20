@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import { clinicsData } from '@/data/clinics';
 import { useI18n } from './LanguageProvider';
 
 export default function ContactForm() {
   const form = useRef<HTMLFormElement>(null);
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const sendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,6 +22,8 @@ export default function ContactForm() {
       email: formData.get('email'),
       phone: formData.get('phone'),
       message: formData.get('message'),
+      clinic: clinicsData.find((c) => c.id === formData.get('clinic'))?.area.en || '',
+      form: 'contact',
     };
 
     try {
@@ -62,6 +65,13 @@ export default function ContactForm() {
 
         <div className="mb-4">
           <input type="text" name="phone" id="phone" className="form-control" placeholder={t.contactForm.phone} dir="ltr" defaultValue="+971 " required />
+        </div>
+
+        <div className="mb-4">
+          <select name="clinic" className="form-control" aria-label={t.booking.clinic} defaultValue="" required>
+            <option value="" disabled>{t.booking.chooseClinic}</option>
+            {clinicsData.map((c) => <option key={c.id} value={c.id}>{c.area[lang] || c.area.en}</option>)}
+          </select>
         </div>
 
         <div className="mb-4 mb20">

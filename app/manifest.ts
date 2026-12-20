@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Noor Alzahra',
     description: DEFAULT_DESCRIPTION,
     start_url: '/',
-    display: 'standalone',
+    display: 'browser', // only the staff console is installable (public/crm.webmanifest)
     background_color: '#FFFFFF',
     theme_color: '#0F3A40',
     lang: 'en',

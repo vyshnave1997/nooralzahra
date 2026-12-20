@@ -30,6 +30,7 @@ export default function ClinicCard({ clinic, showMap = false }: { clinic: Clinic
           {clinic.address || t.clinics.addressSoon}
         </p>
         <p className="nz-clinic-hours">{t.clinics.hours}</p>
+        <p className="nz-clinic-phone"><a href={`tel:${clinic.phone.replace(/\s/g, '')}`} dir="ltr">{clinic.phone}</a></p>
 
         <p className="nz-clinic-k">{t.clinics.available}</p>
         <ul className="nz-care">

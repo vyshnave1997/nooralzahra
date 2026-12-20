@@ -13,7 +13,6 @@ export default function GalleryClient() {
     { id: 4, category: 'facilities', image: '/images/gallery/DSC00033.jpg' },
     { id: 5, category: 'facilities', image: '/images/gallery/DSC00034.jpg' },
     { id: 6, category: 'facilities', image: '/images/gallery/DSC00042.jpg' },
-    { id: 7, category: 'facilities', image: '/images/gallery/DSC00053.jpg' },
     { id: 8, category: 'facilities', image: '/images/gallery/DSC00059.jpg' },
     { id: 9, category: 'facilities', image: '/images/gallery/DSC00060.jpg' },
     { id: 10, category: 'facilities', image: '/images/gallery/DSC00067.jpg' },
@@ -59,7 +58,7 @@ export default function GalleryClient() {
 
           <div id="gallery" className="row g-3 wow fadeIn" data-wow-delay=".3s">
             {filteredItems.map(item => (
-              <div key={item.id} className={`col-md-3 col-sm-6 col-12 item ${item.category}`}>
+              <div key={item.id} className={`col-md-3 col-6 item ${item.category}`}>
                 <a href={item.image} className="image-popup d-block hover">
                   <div className="relative overflow-hidden rounded-1">
                     <div className="absolute start-0 w-100 hover-op-1 p-5 abs-middle z-2 text-center text-white z-3">

@@ -4,8 +4,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Select from '@/components/ui/Select';
-import CrmView, { statusLabel, type Contact } from './CrmView';
+import CrmView, { acceptAppointment, statusLabel, type Contact } from './CrmView';
 import Modal from './Modal';
+import Dashboard from './Dashboard';
+import AppointmentsView from './AppointmentsView';
+import { JOBS, roleLabel, BRANCHES, NO_BRANCH, appointmentsOf, branchLabel, branchOf, download, downloadCsv, inBranch, isAccepted } from './shared';
+import SettingsView, { SoundControls } from './SettingsView';
+import { InstallBanner, useCrmApp } from './install';
+import { TRANSLATE_LANGS, detectLang, langName, translate } from './translate';
+import { loadSound, playSound, saveSound, unlockAudio, type SoundPrefs } from './sound';
+import { HelpCenter, Tour, markTourSeen, tourSeen, type ConsoleViewName, type TourDemo } from './CrmGuide';
+import { clinicsData } from '@/data/clinics';
 import { SLOTS, slotLabel, bookingDay, bookingWhen, dubaiToday, type Booking } from './appointments';
 import { CHAT_URL, ChatLink, type ChatMessage, type ChatProfile } from '@/lib/chat';
 
@@ -15,7 +24,19 @@ import { CHAT_URL, ChatLink, type ChatMessage, type ChatProfile } from '@/lib/ch
  * (plain HTTP checked every few seconds, so it runs on Vercel; see ChatLink in lib/chat.ts).
  */
 
-type Staff = { username: string; name: string; role: 'owner' | 'agent'; createdAt?: string; lastLoginAt?: string | null };
+type Staff = {
+  username: string;
+  name: string;
+  /** What they can do: an owner ("Admin" on screen) manages everything. */
+  role: 'owner' | 'agent';
+  /** Their role at the clinic, see JOBS. */
+  job?: string;
+  /** English area name of their clinic (as in a chat's profile.clinic). Empty = every branch. */
+  branch?: string;
+  /** Still on a password someone else chose: the tour and, from the second sign-in, a popup ask them to change it. */
+  mustChange?: boolean;
+  createdAt?: string; lastLoginAt?: string | null;
+};
 type Conv = {
   id: string;
   profile: ChatProfile;
@@ -44,11 +65,13 @@ type Conv = {
     reason?: string;
   };
 };
-type Filter = 'all' | 'unread' | 'bookings' | 'mine' | 'open' | 'closed';
+type Filter = 'all' | 'forms' | 'unread' | 'bookings' | 'mine' | 'open' | 'closed';
 const isRequested = (c: Conv) => c.booking?.status === 'requested';
 
 const TOKEN_KEY = 'noor-admin-token';
-const SOUND_KEY = 'noor-admin-sound';
+const SLIM_KEY = 'noor-admin-sidebar';
+const READ_IN_KEY = 'noor-admin-read-in';
+const sendInFor = new Map<string, string>(); // reply language per chat, until the page is reloaded
 const CANNED_KEY = 'noor-admin-canned';
 const SITE_URL = typeof window === 'undefined' ? '' : window.location.origin;
 
@@ -69,7 +92,7 @@ async function api<T = any>(path: string, token: string | null, init: RequestIni
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status, contactAdmin: !!body.contactAdmin });
   return body as T;
 }
 
@@ -111,40 +134,12 @@ function device(ua: string) {
 }
 const displayName = (c: Conv) => c.profile.name || c.profile.phone || `Visitor ${c.id.slice(0, 6)}`;
 const initials = (name: string) =>
-  name.replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  name.replace(/^(mr|mrs|ms|dr)\.? /i, '').replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const waLink = (phone: string) => `https://wa.me/${phone.replace(/[^\d]/g, '')}`;
-
-let audioCtx: AudioContext | null = null;
-function beep() {
-  try {
-    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-    audioCtx = audioCtx || new Ctx();
-    const ctx = audioCtx;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(880, ctx.currentTime);
-    o.frequency.setValueAtTime(1320, ctx.currentTime + 0.09);
-    g.gain.setValueAtTime(0.0001, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.32);
-  } catch { /* no audio */ }
-}
-
-function download(name: string, text: string, type = 'text/plain') {
-  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 // ---------------------------------------------------------------- icons
 const Icon = {
+  translate: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h9M8.500 3v2M11 5c-.8 4-3.500 7-7 8.500M6 8.500c1.200 2.200 3 3.800 5.500 5M12.500 20 17 10l4.500 10M14 17h6" /></svg>,
   search: <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
   send: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-2.5-6.5L4 12z" fill="currentColor" /></svg>,
   back: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>,
@@ -154,8 +149,48 @@ const Icon = {
   check: <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5 4.5 11.5 10.5 4.5M6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>,
   phone: <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor" /></svg>,
   wa: <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3zm4.6 12.6c-.2.6-1.1 1.1-1.6 1.2-.4.1-.9.1-1.5-.1a13 13 0 0 1-1.4-.5 10.6 10.6 0 0 1-4.1-3.6c-.3-.4-1-1.4-1-2.6s.6-1.8.9-2.1c.2-.2.5-.3.6-.3h.5c.1 0 .4 0 .6.4l.8 1.9c.1.1.1.3 0 .5l-.3.4-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3.1.1.1.6-.1 1.2z" fill="currentColor" /></svg>,
+  filter: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
+  exportTo: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>,
+  chevron: <svg className="ca-chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>,
+  panel: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>,
+  bell: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>,
+  bellOff: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0M4 4l16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>,
+  help: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.8v.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
   mail: <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zm2 .9v.3l7 4.6 7-4.6v-.3z" fill="currentColor" /></svg>,
 };
+
+const navIcon = (d: string) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const NavIcon = {
+  dashboard: navIcon('M4 4h7v9H4zM13 4h7v5h-7zM13 12h7v8h-7zM4 16h7v4H4z'),
+  inbox: navIcon('M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5'),
+  customers: navIcon('M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6.5 6.5 0 0 1 3.5 5.5'),
+  calendar: navIcon('M4 6h16v14H4zM4 10.5h16M8 3.5V7M16 3.5V7M9 15l2 2 4-4'),
+  settings: navIcon('M4 7h9M17 7h3M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 17h3M11 17h9M9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'),
+  staff: navIcon('M4 5h16v14H4zM9 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16a3 3 0 0 1 6 0M15 9h2.5M15 12.5h2.5'),
+};
+/** Made-up visitor for the tour. Never saved or sent anywhere. */
+function demoChat(): { conv: Conv; messages: ChatMessage[] } {
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const day = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  const profile = { name: 'Sara Example', phone: '+971 50 000 0000', email: 'sara@example.com', clinic: BRANCHES[0].value };
+  const booking = { date: day, time: '17:00', service: 'Teeth whitening' };
+  return {
+    conv: {
+      id: 'tour-example', profile, lang: 'en', page: '/services', userAgent: '', createdAt: at(6), updatedAt: at(1), lastSeen: at(0), status: 'open', unread: 0,
+      adminReadAt: null, visitorReadAt: null, notes: 'Prefers evening appointments', assignedTo: null, online: true, messageCount: 4, last: null,
+      booking: { ...booking, status: 'requested' },
+    },
+    messages: [
+      { id: 'd1', from: 'visitor', text: 'Hello, do you offer teeth whitening?', at: at(6) },
+      { id: 'd2', from: 'admin', by: 'You', text: 'Hello Sara! Yes, we do. Would you like to book a visit?', at: at(5) },
+      { id: 'd3', from: 'visitor', text: 'Yes please, in the evening.', at: at(3) },
+      { id: 'd4', from: 'visitor', text: '', at: at(1), kind: 'booking_request', booking, details: { ...profile, message: 'Is parking available?' } },
+    ],
+  };
+}
+const VIEWS: ConsoleViewName[] = ['dashboard', 'chats', 'contacts', 'appointments', 'staff', 'settings'];
 
 // ---------------------------------------------------------------- root
 export default function ChatConsole() {
@@ -163,6 +198,7 @@ export default function ChatConsole() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<Staff | null>(null);
   const [notice, setNotice] = useState('');
+  useCrmApp();
 
   useEffect(() => {
     const saved = readLS(TOKEN_KEY);
@@ -203,6 +239,7 @@ export default function ChatConsole() {
   return (
     <div className="ca-root" dir="ltr" lang="en">
       {phase === 'checking' && <div className="ca-splash"><span className="ca-spinner" aria-label="Loading" /></div>}
+      {phase !== 'checking' && <InstallBanner />}
       {phase === 'login' && <LoginView onSignedIn={signedIn} notice={notice} />}
       {phase === 'app' && token && user && <ConsoleView token={token} user={user} onSignOut={signOut} onUser={setUser} />}
     </div>
@@ -216,11 +253,12 @@ function LoginView({ onSignedIn, notice }: { onSignedIn: (t: string, u: Staff) =
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [locked, setLocked] = useState(false); // too many wrong tries
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError('Enter your username and password.');
+      setError('Enter your email and password.');
       return;
     }
     setBusy(true);
@@ -233,6 +271,7 @@ function LoginView({ onSignedIn, notice }: { onSignedIn: (t: string, u: Staff) =
       onSignedIn(r.token, r.user);
     } catch (err: any) {
       setError(err.status ? err.message : `Can’t reach the chat server at ${CHAT_URL}. Is it running?`);
+      setLocked(!!err.contactAdmin);
       setBusy(false);
     }
   };
@@ -241,12 +280,12 @@ function LoginView({ onSignedIn, notice }: { onSignedIn: (t: string, u: Staff) =
     <main className="ca-login">
       <form className="ca-login-card" onSubmit={submit} noValidate>
         <img src="/images/logo/Noor-AlZahra.webp" alt="Noor Alzahra Clinic" width={150} height={56} />
-        <h1>Live chat console</h1>
-        <p className="ca-muted">Sign in to answer website visitors.</p>
+        <h1>Clinic console</h1>
+        <p className="ca-muted">Sign in to see chats, customers and appointments.</p>
         {notice && <p className="ca-alert">{notice}</p>}
         <label className="ca-field">
-          <span>Username</span>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus />
+          <span>Email</span>
+          <input type="email" inputMode="email" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus />
         </label>
         <label className="ca-field">
           <span>Password</span>
@@ -259,7 +298,42 @@ function LoginView({ onSignedIn, notice }: { onSignedIn: (t: string, u: Staff) =
         <button type="submit" className="ca-btn ca-btn-primary ca-btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <Link className="ca-back" href="/">← Back to the website</Link>
       </form>
+      {locked && (
+        <Modal title="Can’t sign in?" onClose={() => setLocked(false)}>
+          <p>The email or password was wrong 6 times. Please contact the admin for your email and password.</p>
+          <p className="ca-muted">The admin can reset your password in the Staff section. You can also try again in 15 minutes.</p>
+          <div className="ca-modal-actions"><button type="button" className="ca-btn ca-btn-primary" onClick={() => setLocked(false)} autoFocus>OK</button></div>
+        </Modal>
+      )}
     </main>
+  );
+}
+
+type Popup = { id: string; title: string; text: string; kind: string; /** Stays until it is closed. */ stay?: boolean };
+
+/** One popup in the corner. It goes away by itself after a while, but not while the pointer is on it. */
+function PopupCard({ popup, onOpen, onClose }: { popup: Popup; onOpen: () => void; onClose: () => void }) {
+  const [held, setHeld] = useState(false);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (popup.stay || held) return;
+    const id = setTimeout(() => close.current(), 15_000);
+    return () => clearTimeout(id);
+  }, [popup, held]);
+  return (
+    <div className="ca-popup" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      <span className="ca-popup-icon" aria-hidden="true">{NavIcon.inbox}</span>
+      <div>
+        <small>{popup.kind}</small>
+        <strong dir="auto">{popup.title}</strong>
+        {popup.text && <p dir="auto">{popup.text}</p>}
+        <button type="button" className="ca-btn ca-btn-primary ca-btn-sm" onClick={onOpen}>{popup.id === 'inbox' ? 'Open inbox' : 'Open'}</button>
+      </div>
+      <button type="button" className="ca-icon-btn" onClick={onClose} aria-label="Close">{Icon.close}</button>
+    </div>
   );
 }
 
@@ -270,28 +344,65 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [period, setPeriod] = useState('');
+  const [tools, setTools] = useState(false);
+  const [folded, setFolded] = useState<string[]>(['closed']);
+  const [listHidden, setListHidden] = useState(false);
+  // Sidebar with icons only: the person's choice, or by default on narrower screens.
+  const [slim, setSlim] = useState(() => {
+    const v = readLS(SLIM_KEY);
+    return v ? v === 'slim' : window.matchMedia('(max-width: 1199px)').matches;
+  });
+  const toggleSlim = () => {
+    setSlim(!slim);
+    writeLS(SLIM_KEY, slim ? 'wide' : 'slim');
+  };
   const [typing, setTyping] = useState<Record<string, number>>({});
   const [autoReply, setAutoReply] = useState(true);
-  const [online, setOnline] = useState<{ username: string; name: string }[]>([]);
+  const [online, setOnline] = useState<{ username: string; name: string; branch?: string }[]>([]);
   const [conn, setConn] = useState<'connecting' | 'open' | 'closed'>('connecting');
-  const [sound, setSound] = useState(true);
+  const [sound, setSound] = useState<SoundPrefs>(loadSound);
+  const [bellOpen, setBellOpen] = useState(false);
   const [notifyPerm, setNotifyPerm] = useState<NotificationPermission | 'unsupported'>('default');
   const [showDetails, setShowDetails] = useState(true);
   const [mobileThread, setMobileThread] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
-  const [maxStaff, setMaxStaff] = useState(3);
-  const [modal, setModal] = useState<null | 'password'>(null);
-  const [view, setView] = useState<'chats' | 'contacts' | 'staff'>('chats');
+  const [maxStaff, setMaxStaff] = useState(10);
+  // Still on the default password: the first time the tour mentions it, after that a popup does.
+  const [modal, setModal] = useState<null | 'password' | 'default'>(() => (user.mustChange && tourSeen(user.username) ? 'default' : null));
+  const [view, setView] = useState<ConsoleViewName>(() => {
+    // Reloading stays in the same section.
+    const h = window.location.hash.slice(1) as ConsoleViewName;
+    return VIEWS.includes(h) ? h : 'dashboard';
+  });
+  // The owner can look at one branch at a time; staff only ever receive their own.
+  const [branch, setBranch] = useState('');
+  const [customerStatus, setCustomerStatus] = useState('all');
+  const isOwner = user.role === 'owner';
   const [contacts, setContacts] = useState<Record<string, Contact>>({});
   const [openContact, setOpenContact] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [help, setHelp] = useState(false);
+  // First sign-in of this account on this device.
+  const [tour, setTour] = useState<null | 'all' | 'staff'>(() => (tourSeen(user.username) ? null : 'all'));
+  const [loaded, setLoaded] = useState({ chats: false, contacts: false });
+  const greeted = useRef(false);
+  const [demo, setDemo] = useState<TourDemo | null>(null); // example content the tour is showing
+  const [example] = useState(demoChat);
+  const endTour = () => {
+    markTourSeen(user.username);
+    setTour(null);
+    setDemo(null);
+  };
 
   const wsRef = useRef<ChatLink | null>(null);
   const selectedRef = useRef<string | null>(null);
-  const soundRef = useRef(true);
+  const soundRef = useRef(sound);
   const convsRef = useRef(convs);
   const handlerRef = useRef<(d: any) => void>(() => {});
+  const openRef = useRef<(id: string) => void>(() => {});
 
   useEffect(() => {
     selectedRef.current = selected;
@@ -319,27 +430,67 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
 
   // Preferences, clock, staff list.
   useEffect(() => {
-    setSound(readLS(SOUND_KEY) !== 'off');
     setNotifyPerm(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
     loadStaff();
     api<{ contacts: Contact[] }>('/api/admin/contacts', token)
       .then((r) => setContacts(Object.fromEntries(r.contacts.map((c) => [c.id, c]))))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded((p) => ({ ...p, contacts: true })));
     const id = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(id);
   }, [loadStaff, token]);
 
-  const alertNew = (id: string, m: ChatMessage) => {
-    if (soundRef.current) beep();
-    const c = convsRef.current[id];
+  useEffect(() => {
+    document.addEventListener('pointerdown', unlockAudio);
+    document.addEventListener('keydown', unlockAudio);
+    return () => {
+      document.removeEventListener('pointerdown', unlockAudio);
+      document.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
+
+  // Browsers slow a hidden tab's timers to about one a minute, too slow to hear a new chat in time.
+  // A worker's timer isn't slowed down, so it keeps the console checking while it sits in the background.
+  useEffect(() => {
+    let worker: Worker | null = null;
+    let url = '';
+    try {
+      url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 4000)'], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = () => {
+        if (document.visibilityState === 'hidden' && wsRef.current?.readyState === ChatLink.OPEN) wsRef.current.pollNow();
+      };
+    } catch { /* the normal, slower checks still run */ }
+    return () => {
+      worker?.terminate();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, []);
+
+  // Popups inside the console: each new message or form, and on opening it, how much is waiting.
+  const [popups, setPopups] = useState<Popup[]>([]);
+  const closePopup = (id: string) => setPopups((p) => p.filter((x) => x.id !== id));
+  const showPopup = (popup: Popup) => setPopups((p) => [popup, ...p.filter((x) => x.id !== popup.id)].slice(0, 3));
+
+  const alertNew = (id: string, m: { text: string }, c: Conv | undefined = convsRef.current[id], heading = '') => {
+    playSound(soundRef.current);
+    const title = heading || (c ? displayName(c) : 'New chat message');
+    if (selectedRef.current !== id || view !== 'chats' || document.visibilityState !== 'visible') {
+      showPopup({ id, title, text: m.text, kind: id.startsWith('form:') ? 'Website form' : 'New message' });
+    }
     const hidden = document.visibilityState !== 'visible';
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && (hidden || selectedRef.current !== id)) {
-      const n = new Notification(c ? displayName(c) : 'New chat message', { body: m.text.slice(0, 140), tag: id, icon: '/images/icon.webp' });
-      n.onclick = () => {
-        window.focus();
-        openConv(id);
-        n.close();
-      };
+      const options = { body: m.text.slice(0, 140), tag: id, icon: '/crm-icons/192.png' };
+      // Phones only allow alerts through the service worker (its click handler posts 'open-chat' back).
+      void navigator.serviceWorker?.getRegistration('/crm').then((reg) => {
+        if (reg?.active) return reg.showNotification(title, options);
+        const n = new Notification(title, options);
+        n.onclick = () => {
+          window.focus();
+          openRef.current(id);
+          n.close();
+        };
+      }).catch(() => {});
     }
   };
 
@@ -349,12 +500,17 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
         setConvs(Object.fromEntries((d.conversations as Conv[]).map((c) => [c.id, c])));
         setAutoReply(d.settings?.autoReply !== false);
         setOnline(d.staff || []);
-        if (d.user && (d.user.name !== user.name || d.user.role !== user.role)) onUser({ ...user, ...d.user });
+        if (d.user && (d.user.name !== user.name || d.user.role !== user.role || d.user.branch !== user.branch)) onUser({ ...user, ...d.user });
         if (selectedRef.current) send({ type: 'open', visitorId: selectedRef.current });
+        setLoaded((p) => ({ ...p, chats: true }));
         break;
-      case 'conversation':
-        setConvs((p) => ({ ...p, [d.conversation.id]: d.conversation }));
+      case 'conversation': {
+        // A new visitor is waiting, even before their first message.
+        const c: Conv = d.conversation;
+        if (!convsRef.current[c.id] && c.unread && !c.messageCount) alertNew(c.id, { text: 'Started a chat' }, c);
+        setConvs((p) => ({ ...p, [c.id]: c }));
         break;
+      }
       case 'history':
         setMsgs((p) => ({ ...p, [d.visitorId]: d.messages }));
         break;
@@ -369,8 +525,8 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
           return next;
         });
         if (m.from === 'visitor') {
+          alertNew(id, m);
           if (selectedRef.current === id && document.visibilityState === 'visible') send({ type: 'read', visitorId: id });
-          else alertNew(id, m);
         }
         break;
       }
@@ -401,6 +557,9 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
         setAutoReply(d.settings?.autoReply !== false);
         break;
       case 'contact':
+        if (d.contact.formPending && d.contact.updatedBy === 'website') {
+          alertNew(`form:${d.contact.id}`, { text: d.contact.request || d.contact.interest || '' }, undefined, `${d.contact.lastForm === 'booking' ? 'Booking form' : 'Contact form'}: ${d.contact.name || d.contact.phone}`);
+        }
         setContacts((p) => ({ ...p, [d.contact.id]: { ...p[d.contact.id], ...d.contact } }));
         break;
       case 'contact_removed':
@@ -485,13 +644,45 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [send]);
 
-  const totalUnread = Object.values(convs).reduce((n, c) => n + (c.unread || 0), 0);
-  const newContacts = Object.values(contacts).filter((c) => c.status === 'new').length;
+  const branchConvs = useMemo(() => Object.values(convs).filter((c) => inBranch(branch, c.profile.clinic)), [convs, branch]);
+  const branchContacts = useMemo(() => Object.values(contacts).filter((c) => inBranch(branch, c.clinic)), [contacts, branch]);
+  const appointments = useMemo(
+    () => appointmentsOf(branchContacts, Object.fromEntries(Object.values(convs).map((c) => [c.id, c.booking]))),
+    [branchContacts, convs],
+  );
+  const totalUnread = branchContacts.filter((c) => c.formPending).length + branchConvs.reduce((n, c) => n + (c.unread || 0), 0);
   useEffect(() => {
-    document.title = `${totalUnread ? `(${totalUnread}) ` : ''}Live chat · Noor Alzahra`;
+    if (greeted.current || !loaded.chats || !loaded.contacts) return;
+    greeted.current = true;
+    if (totalUnread) setPopups((p) => [...p, { id: 'inbox', title: `${totalUnread} new ${totalUnread === 1 ? 'message is' : 'messages are'} waiting`, text: 'Open the inbox to answer.', kind: 'Inbox', stay: true }]); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [loaded, totalUnread]);
+  const newContacts = branchContacts.filter((c) => c.status === 'new').length;
+  const today = dubaiToday();
+  const toConfirm = appointments.filter((a) => a.state === 'requested' && a.date >= today).length;
+
+  useEffect(() => {
+    window.history.replaceState(null, '', `#${view}`);
+  }, [view]);
+  const go = (v: ConsoleViewName) => {
+    if (v === 'contacts') setCustomerStatus('all');
+    setMobileThread(false);
+    setView(v);
+    if (v === 'chats') closePopup('inbox');
+  };
+  const showChat = (id: string) => {
+    setView('chats');
+    openConv(id);
+  };
+  const showContact = (id: string) => {
+    setOpenContact(id);
+    setView('contacts');
+  };
+  useEffect(() => {
+    document.title = `${totalUnread ? `(${totalUnread}) ` : ''}Clinic console · Noor Alzahra`;
   }, [totalUnread]);
 
   function openConv(id: string) {
+    setView('chats');
     setSelected(id);
     setMobileThread(true);
     // On tablets and phones the details panel covers the thread, so open chats without it.
@@ -501,8 +692,11 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return Object.values(convs)
+    return branchConvs
       .filter((c) => {
+        if (assignee && (assignee === 'none' ? !!c.assignedTo : c.assignedTo !== assignee)) return false;
+        if (period && Date.parse(c.updatedAt) < Date.now() - Number(period) * 86400_000) return false;
+        if (filter === 'forms') return false;
         if (filter === 'unread' && !c.unread) return false;
         if (filter === 'bookings' && !isRequested(c)) return false;
         if (filter === 'mine' && c.assignedTo !== user.username) return false;
@@ -512,31 +706,102 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
         return [c.profile.name, c.profile.phone, c.profile.email, c.profile.clinic, c.last?.text, c.id].some((v) => v && v.toLowerCase().includes(q));
       })
       .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
-  }, [convs, filter, query, user.username]);
+  }, [branchConvs, filter, query, assignee, period, user.username]);
+
+  // Enquiries from the website's booking and contact forms. They have no chat, so they open the customer.
+  const pendingForms = branchContacts.filter((c) => c.formPending);
+  const forms = pendingForms
+    .filter((c) => ['all', 'forms', 'unread'].includes(filter) || (filter === 'bookings' && c.lastForm === 'booking') || (filter === 'mine' && c.owner === user.username))
+    .filter((c) => !assignee || (assignee === 'none' ? !c.owner : c.owner === assignee))
+    .filter((c) => !query.trim() || [c.name, c.phone, c.email, c.request].some((v) => v?.toLowerCase().includes(query.trim().toLowerCase())))
+    .sort((a, b) => ((a.formAt || '') < (b.formAt || '') ? 1 : -1));
+  const formDone = (id: string) => api<{ contact: Contact }>(`/api/admin/contacts/${id}`, token, { method: 'PATCH', body: JSON.stringify({ formPending: false }) })
+    .then((r) => setContacts((p) => ({ ...p, [id]: { ...p[id], ...r.contact } })))
+    .catch((e) => alert(e.message));
+
+  /** Accept a booking form as requested. When that isn't possible (no time given, or it has passed) the customer opens. */
+  const accept = async (c: Contact) => {
+    const chat = !!c.conversationId && !!convs[c.conversationId];
+    try {
+      const contact = await acceptAppointment(c, token, chat);
+      setContacts((p) => ({ ...p, [c.id]: { ...p[c.id], ...contact } }));
+      showPopup({ id: `form:${c.id}`, kind: 'Appointment accepted', title: `${c.name || c.phone} · ${bookingWhen(contact.appointment!)}`, text: chat ? 'They are told in the website chat.' : 'Open it to send the confirmation on WhatsApp, or call them.' });
+    } catch (e) {
+      alert((e as Error).message);
+      showContact(c.id);
+    }
+  };
+
+  // Grouped by what needs doing first.
+  const groups = [
+    { key: 'waiting', label: 'Waiting for a reply', list: list.filter((c) => c.unread > 0) },
+    { key: 'requests', label: 'Appointments to confirm', list: list.filter((c) => !c.unread && isRequested(c) && c.status === 'open') },
+    { key: 'open', label: 'Open', list: list.filter((c) => !c.unread && !isRequested(c) && c.status === 'open') },
+    { key: 'closed', label: 'Closed', list: list.filter((c) => !c.unread && c.status === 'closed') },
+  ].filter((g) => g.list.length);
 
   const counts = useMemo(() => {
-    const all = Object.values(convs);
+    const all = branchConvs;
     return {
       all: all.length,
+      forms: branchContacts.filter((c) => c.formPending).length,
       unread: all.filter((c) => c.unread).length,
       bookings: all.filter(isRequested).length,
       mine: all.filter((c) => c.assignedTo === user.username).length,
       open: all.filter((c) => c.status === 'open').length,
       closed: all.filter((c) => c.status === 'closed').length,
     };
-  }, [convs, user.username]);
+  }, [branchConvs, branchContacts, user.username]);
 
-  const conv = selected ? convs[selected] : null;
+  const inExample = demo === 'chat' || demo === 'details';
+  const conv = inExample ? example.conv : selected ? convs[selected] : null;
+  const threadMsgs = inExample ? example.messages : conv ? msgs[conv.id] : undefined;
+  const sendFrom = inExample ? () => false : send;
+  const detailsOpen = inExample ? demo === 'details' : showDetails;
 
-  const toggleSound = () => {
-    const next = !sound;
-    setSound(next);
-    writeLS(SOUND_KEY, next ? 'on' : 'off');
-    if (next) beep();
+  const changeSound = (p: SoundPrefs) => {
+    setSound(p);
+    saveSound(p);
   };
+  useEffect(() => {
+    openRef.current = (id) => (id.startsWith('form:') ? showContact(id.slice(5)) : openConv(id));
+  });
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => e.data?.type === 'open-chat' && openRef.current(e.data.id);
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
   const enableNotifications = async () => {
     if (typeof Notification === 'undefined') return;
     setNotifyPerm(await Notification.requestPermission());
+  };
+  /** Sent in small parts, so a large backup stays under the host's request limit. */
+  const importAll = async (file: File) => {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data?.conversations)) throw new Error('This is not a CRM backup file.');
+    const total = { conversations: 0, messages: 0, contacts: 0 };
+    const post = async (part: object) => {
+      const r = await api<typeof total>('/api/admin/import', token, { method: 'POST', body: JSON.stringify(part) });
+      total.conversations += r.conversations;
+      total.messages += r.messages;
+      total.contacts += r.contacts;
+    };
+    for (const key of ['conversations', 'contacts'] as const) {
+      let part: unknown[] = [];
+      let size = 0;
+      for (const item of data[key] || []) {
+        const n = JSON.stringify(item).length;
+        if (part.length && size + n > 1_000_000) {
+          await post({ [key]: part });
+          part = [];
+          size = 0;
+        }
+        part.push(item);
+        size += n;
+      }
+      if (part.length) await post({ [key]: part });
+    }
+    return total;
   };
   const exportAll = async () => {
     try {
@@ -547,50 +812,118 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
     }
   };
 
+  const exportChats = () => downloadCsv(
+    'chats',
+    ['Name', 'Phone', 'Email', 'Branch', 'Status', 'Assigned to', 'Language', 'Messages', 'Last message', 'Appointment', 'Appointment status', 'Treatment', 'Notes', 'Started', 'Last activity'],
+    list.map((c) => [
+      c.profile.name, c.profile.phone, c.profile.email, branchOf(c.profile.clinic), c.status, staff.find((s) => s.username === c.assignedTo)?.name || c.assignedTo,
+      LANG_NAMES[c.lang] || c.lang, c.messageCount, c.last?.text, c.booking ? `${c.booking.date} ${c.booking.time}` : '', c.booking?.status, c.booking?.service, c.notes, c.createdAt, c.updatedAt,
+    ]),
+  );
+
+  /** The dashboard for one branch, or (Staff section) exactly what `person` works with. */
+  const dashboard = (scope: string, person?: { staff: Staff; head: React.ReactNode; extra: React.ReactNode }) => {
+    const who = person?.staff.username;
+    const chats = who ? Object.values(convs).filter((c) => inBranch(scope, c.profile.clinic) || c.assignedTo === who) : branchConvs;
+    const people = who ? Object.values(contacts).filter((c) => inBranch(scope, c.clinic) || c.owner === who) : branchContacts;
+    const visits = who ? appointmentsOf(people, Object.fromEntries(Object.values(convs).map((c) => [c.id, c.booking]))) : appointments;
+    const open = (then: () => void) => () => {
+      if (person) setBranch(scope);
+      then();
+    };
+    return (
+      <Dashboard
+        name={user.name}
+        head={person?.head}
+        extra={person?.extra}
+        contacts={people}
+        appointments={visits}
+        waiting={chats.filter((c) => c.unread > 0).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).map((c) => ({
+          id: c.id, name: displayName(c), text: c.last?.text || 'Started a chat', ago: ago(c.updatedAt, nowMs), clinic: c.profile.clinic, unread: c.unread,
+        }))}
+        requests={chats.filter(isRequested).length}
+        openChats={chats.filter((c) => c.status === 'open').map((c) => c.profile.clinic)}
+        branchStaff={online.map((s) => s.branch || '')}
+        showBranches={isOwner && !scope && !person}
+        onInbox={(f) => open(() => {
+          setFilter(f);
+          go('chats');
+        })()}
+        onCustomers={(s) => open(() => {
+          setCustomerStatus(s);
+          setView('contacts');
+        })()}
+        onAppointments={open(() => go('appointments'))}
+        onOpenChat={(id) => open(() => showChat(id))()}
+        onOpenContact={(id) => open(() => showContact(id))()}
+      />
+    );
+  };
+
   return (
-    <div className={`ca-app${view !== 'chats' ? ' is-crm' : ''}${mobileThread ? ' is-thread' : ''}${showDetails && conv ? ' has-details' : ''}`}>
+    <div className={`ca-app${view !== 'chats' ? ' is-crm' : ''}${mobileThread || inExample ? ' is-thread' : ''}${slim ? ' is-slim' : ''}${listHidden && conv ? ' no-list' : ''}${detailsOpen && conv ? ' has-details' : ''}`}>
+      <nav className="ca-nav" aria-label="Console sections">
+        {/* A real link: loads the console afresh, and never leaves it. */}
+        <a href="/crm" className="ca-brand" title="Refresh">
+          <img src="/icon.png" alt="" width={34} height={34} />
+          <span>Noor Alzahra</span>
+        </a>
+        <div className="ca-nav-main">
+          {([
+            ['dashboard', 'Dashboard', NavIcon.dashboard, 0],
+            ['chats', 'Inbox', NavIcon.inbox, totalUnread],
+            ['contacts', 'Customers', NavIcon.customers, newContacts],
+            ['appointments', 'Appointments', NavIcon.calendar, toConfirm],
+            ['staff', 'Staff', NavIcon.staff, 0],
+          ] as const).map(([key, label, icon, n]) => (
+            <button key={key} type="button" className={view === key ? 'is-active' : ''} aria-current={view === key ? 'page' : undefined} title={label} onClick={() => go(key)}>
+              {icon}<span>{label}</span>{n > 0 && <span className="ca-badge">{n}</span>}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="ca-slim-btn" aria-expanded={!slim} aria-label={slim ? 'Expand the sidebar' : 'Collapse the sidebar'} title={slim ? 'Expand' : 'Collapse'} onClick={toggleSlim}>{Icon.panel}<span>Collapse</span></button>
+        <button type="button" className={`ca-set-btn${view === 'settings' ? ' is-active' : ''}`} title="Settings" onClick={() => go('settings')}>{NavIcon.settings}<span>Settings</span></button>
+        <button type="button" className="ca-help-btn" title="Help center" onClick={() => setHelp(true)}>{Icon.help}<span>Help center</span></button>
+      </nav>
+
       {/* A div, not <header>: the site's legacy template CSS restyles every <header> on small screens. */}
       <div className="ca-top" role="banner">
-        <Link href="/" className="ca-brand" title="Open the website">
-          <img src="/images/icon.webp" alt="" width={30} height={30} />
-          <span className="ca-hide-sm">Noor Alzahra</span>
-        </Link>
-        <nav className="ca-tabs" aria-label="Console sections">
-          <button type="button" className={view === 'chats' ? 'is-active' : ''} aria-current={view === 'chats' ? 'page' : undefined} onClick={() => setView('chats')}>
-            Chats{totalUnread > 0 && <span className="ca-badge">{totalUnread}</span>}
-          </button>
-          <button type="button" className={view === 'contacts' ? 'is-active' : ''} aria-current={view === 'contacts' ? 'page' : undefined} onClick={() => setView('contacts')}>
-            Contacts{newContacts > 0 && <span className="ca-badge is-new">{newContacts}</span>}
-          </button>
-          <button type="button" className={view === 'staff' ? 'is-active' : ''} aria-current={view === 'staff' ? 'page' : undefined} onClick={() => setView('staff')}>
-            Staff<span className="ca-badge is-soft">{online.length}</span>
-          </button>
-        </nav>
+        {isOwner ? (
+          <div className="ca-branch">
+            <Select value={branch} onChange={setBranch} aria-label="Branch" options={[{ value: '', label: 'All branches' }, ...BRANCHES, { value: NO_BRANCH, label: 'No branch yet' }]} />
+          </div>
+        ) : <strong className="ca-branch-name">{branchLabel(user.branch)}</strong>}
         <span className={`ca-conn is-${conn}`}>{conn === 'open' ? 'Connected' : conn === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
-        <div className="ca-online" title={online.map((s) => s.name).join(', ')}>
-          {online.slice(0, 4).map((s) => <span key={s.username} className="ca-avatar ca-avatar-sm">{initials(s.name)}</span>)}
-          <span className="ca-muted">{online.length} staff online</span>
-        </div>
+        <span className="ca-online" title={online.map((s) => s.name).join(', ')}>{online.length} staff online</span>
         <div className="ca-top-actions">
-          <label className="ca-switch" title="The assistant answers common questions until a staff member replies">
-            <input type="checkbox" checked={autoReply} onChange={(e) => send({ type: 'settings', autoReply: e.target.checked })} />
-            <span className="ca-switch-ui" aria-hidden="true" />
-            <span>Auto-reply</span>
-          </label>
+          {isOwner && (
+            <label className="ca-switch" title="The assistant answers common questions until a staff member replies">
+              <input type="checkbox" checked={autoReply} onChange={(e) => send({ type: 'settings', autoReply: e.target.checked })} />
+              <span className="ca-switch-ui" aria-hidden="true" />
+              <span>Auto-reply</span>
+            </label>
+          )}
           <div className="ca-menu">
-            <button type="button" className="ca-btn ca-btn-ghost" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
+            <button type="button" className={`ca-sound${sound.on ? '' : ' is-off'}`} aria-haspopup="dialog" aria-expanded={bellOpen} onClick={() => { setBellOpen((o) => !o); setMenuOpen(false); }}>
+              {sound.on ? Icon.bell : Icon.bellOff}
+              <span className="ca-hide-sm">{sound.on ? 'Sound on' : 'Sound off'}</span>
+            </button>
+            {bellOpen && <div className="ca-menu-list ca-bell-menu" role="dialog" aria-label="Sound"><SoundControls compact value={sound} onChange={changeSound} /></div>}
+          </div>
+          <button type="button" className="ca-top-help" onClick={() => setHelp(true)} aria-label="Help center">{Icon.help}</button>
+          <div className="ca-menu ca-user">
+            <button type="button" className="ca-btn ca-btn-ghost" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => { setMenuOpen((o) => !o); setBellOpen(false); }}>
               <span className="ca-avatar ca-avatar-sm">{initials(user.name)}</span>
               <span className="ca-hide-sm">{user.name}</span>
             </button>
             {menuOpen && (
               <div className="ca-menu-list" role="menu" onClick={() => setMenuOpen(false)}>
-                <p className="ca-menu-head">{user.name}<small>{user.username} · {user.role === 'owner' ? 'Owner' : 'Staff'}</small></p>
-                <button type="button" role="menuitem" onClick={toggleSound}>{sound ? 'Turn sound off' : 'Turn sound on'}</button>
+                <p className="ca-menu-head">{user.name}<small>{user.username} · {isOwner ? roleLabel(user) : `${roleLabel(user)}, ${branchLabel(user.branch)}`}</small></p>
+                <button type="button" role="menuitem" onClick={() => go('settings')}>Settings</button>
+                <button type="button" role="menuitem" onClick={() => setModal('password')}>Change my password</button>
                 {notifyPerm === 'default' && <button type="button" role="menuitem" onClick={enableNotifications}>Turn on desktop alerts</button>}
                 {notifyPerm === 'denied' && <span className="ca-menu-note">Desktop alerts are blocked in this browser</span>}
-                <button type="button" role="menuitem" onClick={() => setView('staff')}>Staff accounts</button>
-                <button type="button" role="menuitem" onClick={() => setModal('password')}>Change my password</button>
-                <button type="button" role="menuitem" onClick={exportAll}>Export all chats</button>
+                <button type="button" role="menuitem" onClick={() => setHelp(true)}>Help center</button>
                 <button type="button" role="menuitem" className="is-danger" onClick={() => onSignOut()}>Sign out</button>
               </div>
             )}
@@ -598,19 +931,36 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
         </div>
       </div>
 
+      {view === 'dashboard' && dashboard(branch)}
+
+      {view === 'settings' && (
+        <SettingsView
+          sound={sound}
+          onSound={changeSound}
+          notify={notifyPerm}
+          onNotify={enableNotifications}
+          onPassword={() => setModal('password')}
+          onTour={() => setTour('all')}
+          onStaffTour={isOwner ? () => setTour('staff') : undefined}
+          onExport={isOwner ? exportAll : undefined}
+          onImport={isOwner ? importAll : undefined}
+        />
+      )}
+
+      {view === 'appointments' && <AppointmentsView onAccept={accept} appointments={appointments} staff={staff} onOpenContact={showContact} onOpenChat={showChat} hasChat={(id) => !!convs[id]} />}
+
       {view === 'contacts' && (
         <CrmView
           token={token}
           contacts={contacts}
+          branch={branch}
+          initialStatus={customerStatus}
           staff={staff}
           me={user}
           open={openContact}
           setOpen={setOpenContact}
           hasChat={(id) => !!convs[id]}
-          onOpenChat={(id) => {
-            setView('chats');
-            openConv(id);
-          }}
+          onOpenChat={showChat}
         />
       )}
 
@@ -625,70 +975,133 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
           contacts={contacts}
           nowMs={nowMs}
           reload={loadStaff}
-          onShowChats={() => setView('chats')}
+          onShowChats={() => go('chats')}
+          onChangePassword={() => setModal('password')}
+          demo={demo === 'staff'}
+          renderDashboard={(s, head, extra) => dashboard(s.role === 'owner' ? '' : s.branch || '', { staff: s, head, extra })}
+          onShowHow={() => setTour('staff')}
         />
       )}
 
-      <aside className="ca-list">
-        <div className="ca-search">
-          {Icon.search}
-          <input type="search" placeholder="Search name, phone, message" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search conversations" />
+      <aside className="ca-list" aria-label="Conversations">
+        <div className="ca-list-head">
+          <div className="ca-search">
+            {Icon.search}
+            <input type="search" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search conversations" />
+          </div>
+          <button type="button" className={`ca-icon-btn${tools || assignee || period ? ' is-on' : ''}`} aria-expanded={tools} aria-label="More filters" title="More filters" onClick={() => setTools((o) => !o)}>{Icon.filter}</button>
+          <button type="button" className="ca-icon-btn" aria-label="Export the chats shown to Excel" title="Export the chats shown to Excel (CSV)" disabled={!list.length} onClick={exportChats}>{Icon.exportTo}</button>
         </div>
-        <div className="ca-filters" role="tablist" aria-label="Filter conversations">
-          {(['all', 'unread', 'bookings', 'mine', 'open', 'closed'] as Filter[]).map((f) => (
-            <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'is-active' : ''} onClick={() => setFilter(f)}>
+        {tools && (
+          <div className="ca-list-tools">
+            <Select value={assignee} onChange={setAssignee} aria-label="Assigned to" options={[{ value: '', label: 'Anyone' }, { value: 'none', label: 'Not assigned' }, ...staff.map((x) => ({ value: x.username, label: x.name }))]} />
+            <Select value={period} onChange={setPeriod} aria-label="Period" options={[{ value: '', label: 'Any time' }, { value: '1', label: 'Last 24 hours' }, { value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }]} />
+          </div>
+        )}
+        <div className="ca-filters" role="group" aria-label="Filter conversations">
+          {(['all', 'forms', 'unread', 'bookings', 'mine', 'open', 'closed'] as Filter[]).map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              className={filter === f ? 'is-active' : ''}
+              onClick={() => {
+                setFilter(f);
+                if (f === 'closed') setFolded((p) => p.filter((k) => k !== 'closed'));
+              }}
+            >
               {f[0].toUpperCase() + f.slice(1)}
               <span>{counts[f]}</span>
             </button>
           ))}
         </div>
-        <ul className="ca-convs">
-          {list.length === 0 && <li className="ca-empty">{Object.keys(convs).length ? 'No conversations match.' : 'No chats yet. New website chats appear here.'}</li>}
-          {list.map((c) => (
-            <li key={c.id}>
-              <button type="button" className={`ca-conv${selected === c.id ? ' is-selected' : ''}${c.unread ? ' is-unread' : ''}`} onClick={() => openConv(c.id)}>
-                <span className="ca-avatar">
-                  {initials(displayName(c))}
-                  {c.online && <i className="ca-dot" aria-label="Online" />}
-                </span>
-                <span className="ca-conv-main">
-                  <span className="ca-conv-row">
-                    <strong dir="auto">{displayName(c)}</strong>
-                    <time>{ago(c.updatedAt, nowMs)}</time>
-                  </span>
-                  <span className="ca-conv-row">
-                    <span className="ca-conv-last" dir="auto">
-                      {typing[c.id] ? <em>typing…</em> : c.last ? `${c.last.from === 'admin' ? 'You: ' : c.last.from === 'bot' ? 'Assistant: ' : ''}${c.last.text}` : 'Details shared, no message yet'}
-                    </span>
-                    {c.unread > 0 && <span className="ca-badge">{c.unread}</span>}
-                  </span>
-                  <span className="ca-conv-tags">
-                    {isRequested(c) && <span className="ca-tag ca-tag-book">📅 Booking request</span>}
-                    {c.booking?.status === 'confirmed' && <span className="ca-tag ca-tag-ok">Booked {bookingDay(c.booking.date)}</span>}
-                    {c.booking?.status === 'cancelled' && <span className="ca-tag ca-tag-cancel">Cancelled</span>}
-                    {c.status === 'closed' && <span className="ca-tag">Closed</span>}
-                    {c.profile.clinic && <span className="ca-tag ca-tag-soft">{c.profile.clinic}</span>}
-                    {c.assignedTo && <span className="ca-tag ca-tag-soft">@{c.assignedTo}</span>}
-                    {c.lang !== 'en' && <span className="ca-tag ca-tag-soft">{LANG_NAMES[c.lang] || c.lang}</span>}
-                  </span>
-                </span>
+        <div className="ca-convs">
+          {forms.length > 0 && (
+            <section>
+              <p className="ca-group is-fixed"><span>Website forms</span><small>{forms.length}</small></p>
+              <ul>
+                {forms.map((c) => (
+                  <li key={c.id} className="ca-formrow">
+                    <button type="button" className="ca-conv is-unread" onClick={() => showContact(c.id)}>
+                      <span className="ca-avatar">{initials(c.name || '?')}</span>
+                      <span className="ca-conv-main">
+                        <span className="ca-conv-row"><strong dir="auto">{c.name || c.phone}</strong><time>{ago(c.formAt, nowMs)}</time></span>
+                        <span className="ca-formtext" dir="auto">{c.request || (c.lastForm === 'booking' ? c.interest || 'Appointment request' : 'No message')}</span>
+                        <span className="ca-conv-meta">
+                          <b className={c.lastForm === 'booking' ? 'is-request' : 'is-booked'}>{c.lastForm === 'booking' ? 'Booking form' : 'Contact form'}</b>
+                          {[c.lastForm === 'booking' && c.appointment ? bookingWhen(c.appointment) : '', branchOf(c.clinic) || 'No branch'].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                    <div className="ca-formrow-actions">
+                      {c.lastForm === 'booking' && c.appointment && !isAccepted(c, c.conversationId ? convs[c.conversationId]?.booking : undefined) && <button type="button" className="ca-btn ca-btn-primary ca-btn-sm" onClick={() => accept(c)}>Accept</button>}
+                      <button type="button" className="ca-link" onClick={() => formDone(c.id)}>Mark as done</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {list.length === 0 && !forms.length && <p className="ca-empty">{branchConvs.length ? filter === 'forms' ? 'No new enquiries from the booking and contact forms.' : 'No conversations match.' : 'No chats yet. New website chats appear here.'}</p>}
+          {groups.map((g) => (
+            <section key={g.key}>
+              <button type="button" className="ca-group" aria-expanded={!folded.includes(g.key)} onClick={() => setFolded((p) => (p.includes(g.key) ? p.filter((k) => k !== g.key) : [...p, g.key]))}>
+                {Icon.chevron}<span>{g.label}</span><small>{g.list.length}</small>
               </button>
-            </li>
+              {!folded.includes(g.key) && (
+                <ul>
+                  {g.list.map((c) => (
+                    <li key={c.id}>
+                      <button type="button" className={`ca-conv${selected === c.id ? ' is-selected' : ''}${c.unread ? ' is-unread' : ''}`} onClick={() => openConv(c.id)}>
+                        <span className="ca-avatar">
+                          {initials(displayName(c))}
+                          {c.online && <i className="ca-dot" aria-label="Online" />}
+                        </span>
+                        <span className="ca-conv-main">
+                          <span className="ca-conv-row">
+                            <strong dir="auto">{displayName(c)}</strong>
+                            <time>{ago(c.updatedAt, nowMs)}</time>
+                          </span>
+                          <span className="ca-conv-row">
+                            <span className="ca-conv-last" dir="auto">
+                              {typing[c.id] ? <em>typing…</em> : c.last ? `${c.last.from === 'admin' ? 'You: ' : ''}${c.last.text.replace(/\s*\n\s*/g, ' · ')}` : 'Started a chat'}
+                            </span>
+                            {c.unread > 0 && <span className="ca-badge">{c.unread}</span>}
+                          </span>
+                          <span className="ca-conv-meta">
+                            {isRequested(c) && <b className="is-request">To confirm: {bookingDay(c.booking!.date)}</b>}
+                            {c.booking?.status === 'confirmed' && <b className="is-booked">Booked {bookingDay(c.booking.date)}</b>}
+                            {[
+                              (!branch && isOwner) || !branchOf(c.profile.clinic) ? branchOf(c.profile.clinic) || 'No branch' : '',
+                              c.assignedTo ? staff.find((x) => x.username === c.assignedTo)?.name || c.assignedTo : '',
+                              c.lang !== 'en' ? LANG_NAMES[c.lang] || c.lang : '',
+                            ].filter(Boolean).join(' · ')}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           ))}
-        </ul>
+        </div>
       </aside>
 
       <section className="ca-thread" aria-label="Conversation">
         {conv ? (
           <Thread
             key={conv.id}
+            token={token}
             conv={conv}
-            messages={msgs[conv.id]}
+            messages={threadMsgs}
             typing={!!typing[conv.id]}
             nowMs={nowMs}
-            send={send}
+            send={sendFrom}
             onBack={() => setMobileThread(false)}
             onToggleDetails={() => setShowDetails((s) => !s)}
+            listHidden={listHidden}
+            onToggleList={() => setListHidden((o) => !o)}
           />
         ) : (
           <div className="ca-placeholder">
@@ -699,31 +1112,67 @@ function ConsoleView({ token, user, onSignOut, onUser }: { token: string; user: 
         )}
       </section>
 
-      {conv && showDetails && (
+      {conv && detailsOpen && (
         <Details
           key={conv.id}
           conv={conv}
           staff={staff}
-          send={send}
-          messages={msgs[conv.id] || []}
+          canDelete={isOwner}
+          send={sendFrom}
+          messages={threadMsgs || []}
           onClose={() => setShowDetails(false)}
           contact={Object.values(contacts).find((c) => c.conversationId === conv.id) || null}
-          onOpenContact={(id) => {
-            setOpenContact(id);
-            setView('contacts');
-          }}
+          onOpenContact={showContact}
         />
       )}
 
-      {modal === 'password' && <PasswordModal token={token} onClose={() => setModal(null)} />}
+      <div className={`ca-popups${view === 'chats' ? ' in-inbox' : ''}`} role="status" aria-live="polite">
+        {/* Not over the tour. In the Inbox only the newest, small: the list already shows the rest. */}
+        {(tour ? [] : view === 'chats' ? popups.filter((x) => x.id !== 'inbox').slice(0, 1) : popups).map((x) => (
+          <PopupCard
+            key={x.id}
+            popup={x}
+            onClose={() => closePopup(x.id)}
+            onOpen={() => {
+              closePopup(x.id);
+              if (x.id === 'inbox') {
+                setFilter('all'); // forms and unread chats are at the top
+                go('chats');
+              } else openRef.current(x.id);
+            }}
+          />
+        ))}
+      </div>
+
+      {modal && <PasswordModal token={token} reminder={modal === 'default'} onDone={() => onUser({ ...user, mustChange: false })} onClose={() => setModal(null)} />}
+      {help && (
+        <HelpCenter
+          owner={isOwner}
+          onClose={() => setHelp(false)}
+          onTour={() => {
+            setHelp(false);
+            setMobileThread(false);
+            setTour('all');
+          }}
+          onStaffTour={() => {
+            setHelp(false);
+            setTour('staff');
+          }}
+        />
+      )}
+      {tour && <Tour key={tour} only={tour} owner={isOwner} defaultPassword={!!user.mustChange} onPassword={() => {
+        endTour();
+        setModal('password');
+      }} setDemo={setDemo} setView={setView} onClose={endTour} />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- thread
 function Thread({
-  conv, messages, typing, nowMs, send, onBack, onToggleDetails,
+  token, conv, messages, typing, nowMs, send, onBack, onToggleDetails, listHidden, onToggleList,
 }: {
+  token: string;
   conv: Conv;
   messages: ChatMessage[] | undefined;
   typing: boolean;
@@ -731,9 +1180,39 @@ function Thread({
   send: (f: object) => boolean;
   onBack: () => void;
   onToggleDetails: () => void;
+  listHidden: boolean;
+  onToggleList: () => void;
 }) {
   const [draft, setDraft] = useState('');
   const [cannedOpen, setCannedOpen] = useState(false);
+  // Translator: the language staff read in (kept on this device), and the one this visitor gets replies in.
+  const [readIn, setReadIn] = useState(() => readLS(READ_IN_KEY) || '');
+  const [sendIn, setSendIn] = useState(() => sendInFor.get(conv.id) || '');
+  const [translated, setTranslated] = useState<Record<string, string>>({});
+  const [trError, setTrError] = useState('');
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    if (!readIn || !messages) return;
+    let gone = false;
+    (async () => {
+      for (const m of messages) {
+        const from = detectLang(m.text, conv.lang);
+        if (!m.text || m.original || m.kind === 'booking_request' || from === readIn) continue;
+        try {
+          const text = await translate(m.text, from, readIn, token);
+          if (gone) return;
+          const key = `${readIn}:${m.id}`;
+          setTranslated((p) => (p[key] === text ? p : { ...p, [key]: text }));
+        } catch (e: any) {
+          if (!gone) setTrError(e.message);
+          return;
+        }
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [messages, readIn, conv.lang, token]);
   const [canned, setCanned] = useState<string[]>(DEFAULT_CANNED);
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -757,10 +1236,24 @@ function Thread({
     writeLS(CANNED_KEY, JSON.stringify(list));
   };
 
-  const submit = (e?: React.FormEvent) => {
+  const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sending) return;
+    const from = detectLang(text);
+    if (sendIn && from !== sendIn) {
+      setSending(true);
+      setTrError('');
+      try {
+        const out = await translate(text, from, sendIn, token);
+        if (send({ type: 'message', visitorId: conv.id, text: out, original: text })) setDraft('');
+      } catch (err: any) {
+        setTrError(`Not sent. ${err.message}`); // the text stays in the box
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     if (send({ type: 'message', visitorId: conv.id, text })) setDraft('');
   };
 
@@ -781,6 +1274,7 @@ function Thread({
     <>
       <div className="ca-thread-head">
         <button type="button" className="ca-icon-btn ca-only-sm" onClick={onBack} aria-label="Back to conversations">{Icon.back}</button>
+        <button type="button" className="ca-icon-btn ca-hide-sm" onClick={onToggleList} aria-pressed={listHidden} aria-label={listHidden ? 'Show the chat list' : 'Hide the chat list'} title={listHidden ? 'Show the chat list' : 'Hide the chat list'}>{Icon.panel}</button>
         <span className="ca-avatar">
           {initials(displayName(conv))}
           {conv.online && <i className="ca-dot" />}
@@ -798,13 +1292,26 @@ function Thread({
           <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => send({ type: 'status', visitorId: conv.id, status: conv.status === 'open' ? 'closed' : 'open' })}>
             {conv.status === 'open' ? 'Close chat' : 'Reopen'}
           </button>
-          <button type="button" className="ca-icon-btn" onClick={onToggleDetails} aria-label="Visitor details">{Icon.info}</button>
+          <button type="button" className="ca-icon-btn ca-details-btn" onClick={onToggleDetails} aria-label="Visitor details">{Icon.info}</button>
         </div>
+      </div>
+
+      <div className="ca-translate">
+        <span className="ca-translate-icon" aria-hidden="true">{Icon.translate}</span>
+        <div>
+          <span id="tr-read">Show messages in</span>
+          <Select value={readIn} onChange={(v) => { setTrError(''); setReadIn(v); writeLS(READ_IN_KEY, v || null); }} aria-labelledby="tr-read" options={[{ value: '', label: 'Original' }, ...TRANSLATE_LANGS]} />
+        </div>
+        <div>
+          <span id="tr-send">Send my replies in</span>
+          <Select value={sendIn} onChange={(v) => { setTrError(''); setSendIn(v); sendInFor.set(conv.id, v); }} aria-labelledby="tr-send" options={[{ value: '', label: 'As I type' }, ...TRANSLATE_LANGS]} />
+        </div>
+        {trError && <p className="ca-error" role="alert">{trError}</p>}
       </div>
 
       <div className="ca-messages" ref={bodyRef} aria-live="polite">
         {!messages && <div className="ca-splash"><span className="ca-spinner" aria-label="Loading messages" /></div>}
-        {messages && messages.length === 0 && <p className="ca-empty">The visitor shared their details but hasn’t written yet.</p>}
+        {messages && messages.length === 0 && <p className="ca-empty">This visitor is waiting. Say hello.</p>}
         {messages?.map((m, i) => {
           const day = new Date(m.at).toDateString();
           const showDay = day !== lastDay;
@@ -816,9 +1323,13 @@ function Thread({
               <div className={`ca-msg is-${m.from}${m.kind === 'booking_confirmed' ? ' is-confirmed' : ''}${m.kind === 'booking_cancelled' ? ' is-cancelled' : ''}`}>
                 {m.from !== 'visitor' && <span className="ca-msg-who">{m.from === 'bot' ? 'Assistant' : m.by || 'Team'}</span>}
                 {m.kind === 'booking_request' && m.booking ? (
-                  <BookingCard conv={conv} send={send} request={m.booking} latest={i === lastRequestIdx} />
+                  <BookingCard conv={conv} send={send} request={m.booking} details={m.details} latest={i === lastRequestIdx} />
                 ) : (
-                  <p dir="auto">{m.text}</p>
+                  <p dir="auto">
+                    {(readIn && translated[`${readIn}:${m.id}`]) || m.text}
+                    {readIn && translated[`${readIn}:${m.id}`] && <small className="ca-original" dir="auto">Original: {m.text}</small>}
+                    {m.original && <small className="ca-original" dir="auto">Typed as: {m.original}</small>}
+                  </p>
                 )}
                 <span className="ca-msg-meta">
                   {clock(m.at)}
@@ -862,7 +1373,7 @@ function Thread({
           value={draft}
           dir="auto"
           maxLength={2000}
-          placeholder={conv.status === 'closed' ? 'Chat is closed. Sending a reply reopens it.' : 'Type a reply. Enter to send, Shift+Enter for a new line'}
+          placeholder={conv.status === 'closed' ? 'Chat is closed. Sending a reply reopens it.' : sendIn ? `Type in your language. It is sent in ${langName(sendIn)}.` : 'Type a reply. Enter to send, Shift+Enter for a new line'}
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -871,7 +1382,7 @@ function Thread({
             }
           }}
         />
-        <button type="submit" className="ca-send" disabled={!draft.trim()} aria-label="Send">{Icon.send}</button>
+        <button type="submit" className="ca-send" disabled={!draft.trim() || sending} aria-label="Send">{Icon.send}</button>
       </form>
     </>
   );
@@ -879,10 +1390,11 @@ function Thread({
 
 // ---------------------------------------------------------------- details
 function Details({
-  conv, staff, send, messages, onClose, contact, onOpenContact,
+  conv, staff, canDelete, send, messages, onClose, contact, onOpenContact,
 }: {
   conv: Conv;
   staff: Staff[];
+  canDelete: boolean;
   send: (f: object) => boolean;
   messages: ChatMessage[];
   onClose: () => void;
@@ -937,12 +1449,16 @@ function Details({
         </div>
         {edit ? (
           <form className="ca-form" onSubmit={saveProfile}>
-            {(['name', 'phone', 'email', 'clinic'] as const).map((k) => (
+            {(['name', 'phone', 'email'] as const).map((k) => (
               <label key={k} className="ca-field">
                 <span>{k[0].toUpperCase() + k.slice(1)}</span>
                 <input value={profile[k]} onChange={(e) => setProfile((p) => ({ ...p, [k]: e.target.value }))} dir={k === 'name' ? 'auto' : 'ltr'} />
               </label>
             ))}
+            <div className="ca-field">
+              <span id="details-branch">Branch</span>
+              <Select value={branchOf(profile.clinic)} onChange={(v) => setProfile((p) => ({ ...p, clinic: v }))} options={[{ value: '', label: 'Not set' }, ...BRANCHES]} aria-labelledby="details-branch" />
+            </div>
             <div className="ca-row">
               <button type="submit" className="ca-btn ca-btn-primary ca-btn-sm">Save</button>
               <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => { setProfile(conv.profile); setEdit(false); }}>Cancel</button>
@@ -953,7 +1469,7 @@ function Details({
             <dl className="ca-dl">
               <dt>Phone</dt><dd dir="ltr">{conv.profile.phone || '—'}</dd>
               <dt>Email</dt><dd>{conv.profile.email || '—'}</dd>
-              <dt>Clinic</dt><dd>{conv.profile.clinic || 'Any'}</dd>
+              <dt>Branch</dt><dd>{conv.profile.clinic || 'Not set'}</dd>
             </dl>
             <div className="ca-contact">
               {conv.profile.phone && <a className="ca-btn ca-btn-ghost ca-btn-sm" href={`tel:${conv.profile.phone}`}>{Icon.phone} Call</a>}
@@ -968,11 +1484,11 @@ function Details({
       <div className="ca-card">
         {contact && (
           <>
-            <span className="ca-label">In the CRM</span>
+            <span className="ca-label">Customer</span>
             <div className="ca-row">
               <span className={`ca-status is-${contact.status}`}>{statusLabel(contact.status)}</span>
               {contact.followUpAt && <span className="ca-muted ca-small">Follow up {contact.followUpAt}</span>}
-              <button type="button" className="ca-link" onClick={() => onOpenContact(contact.id)}>Open contact</button>
+              <button type="button" className="ca-link" onClick={() => onOpenContact(contact.id)}>Open customer</button>
             </div>
           </>
         )}
@@ -1019,7 +1535,7 @@ function Details({
 
       <div className="ca-row ca-details-foot">
         <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={transcript} disabled={!messages.length}>Download transcript</button>
-        <button type="button" className="ca-btn ca-btn-danger ca-btn-sm" onClick={remove}>Delete</button>
+        {canDelete && <button type="button" className="ca-btn ca-btn-danger ca-btn-sm" onClick={remove}>Delete</button>}
       </div>
     </aside>
   );
@@ -1031,9 +1547,11 @@ function Details({
  * Confirming sends the visitor a confirmation in their language and marks the CRM contact as Booked.
  */
 function BookingCard({
-  conv, send, request, latest, compact,
+  conv, send, request, details, latest, compact,
 }: {
   conv: Conv;
+  /** Everything from the full form, when the request came from it. */
+  details?: ChatMessage['details'];
   send: (f: object) => boolean;
   request: Booking;
   latest: boolean;
@@ -1043,13 +1561,25 @@ function BookingCard({
   const b = latest ? conv.booking : undefined;
   const state = b?.status; // only the newest request can still be acted on
   const shown = b && state !== 'requested' ? b : request;
+  // A time picked in the chat itself comes without details: show what they told us at the start.
+  const info = details || { ...conv.profile, message: '' };
   const confirm = (x: Booking) => send({ type: 'confirm_booking', visitorId: conv.id, ...x });
 
   return (
     <div className={`ca-book${compact ? ' is-compact' : ''}${state === 'confirmed' ? ' is-confirmed' : ''}${state === 'cancelled' ? ' is-cancelled' : ''}`}>
       {!compact && <span className="ca-book-title">📅 Appointment request</span>}
       <strong className="ca-book-when">{bookingWhen(shown)}</strong>
-      {shown.service && <span className="ca-book-service">{shown.service}</span>}
+      {compact && shown.service && <span className="ca-book-service">{shown.service}</span>}
+      {!compact && (
+        <dl className="ca-dl ca-book-details">
+          <dt>Treatment</dt><dd dir="auto">{shown.service || 'Not chosen'}</dd>
+          <dt>Name</dt><dd dir="auto">{info.name || 'Not given'}</dd>
+          <dt>Phone</dt><dd>{info.phone ? <a href={`tel:${info.phone}`} dir="ltr">{info.phone}</a> : 'Not given'}</dd>
+          <dt>Email</dt><dd>{info.email ? <a href={`mailto:${info.email}`}>{info.email}</a> : 'Not given'}</dd>
+          <dt>Branch</dt><dd>{info.clinic || 'No branch yet'}</dd>
+          {info.message && <><dt>Message</dt><dd dir="auto">{info.message}</dd></>}
+        </dl>
+      )}
 
       {state === 'requested' && (
         <div className="ca-book-actions">
@@ -1175,16 +1705,22 @@ function BookingModal({ initial, onClose, onConfirm }: { initial: Booking; onClo
 }
 
 // ---------------------------------------------------------------- modals
-const ROLE_OPTIONS = [
-  { value: 'agent', label: 'Staff', hint: 'Answers chats' },
-  { value: 'owner', label: 'Owner', hint: 'Also manages staff accounts' },
-];
+const ROLE_OPTIONS = [...JOBS, { value: 'owner', label: 'Admin', hint: 'All branches, and manages staff' }];
 
-/** Random readable password for "Generate". */
-function makePassword() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join('') + '@' + (bytes[0] % 90 + 10);
+/** Short, readable name of a branch for usernames and default passwords: "Deira", "Ghubaiba", "DIC". */
+function branchShort(branch?: string) {
+  const id = clinicsData.find((c) => c.area.en === branch)?.id;
+  if (!id) return 'Noor';
+  const word = id.replace(/^al-/, '');
+  return word.length <= 3 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1);
+}
+/** First password of every new or reset account. Easy to pass on, so the console keeps asking them to change it. */
+const DEFAULT_PASSWORD = 'password123';
+/** Random alternative, e.g. "Deira@k7pm4x", for the Generate button and for owner accounts. */
+function makePassword(branch?: string) {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return `${branchShort(branch)}@${Array.from(bytes, (b) => chars[b % chars.length]).join('')}`;
 }
 
 type StaffDialog =
@@ -1195,7 +1731,7 @@ type StaffDialog =
 
 /** Staff page: who is on the team, their workload, and (for owners) account management. */
 function StaffView({
-  token, me, staff, maxStaff, online, convs, contacts, nowMs, reload, onShowChats,
+  token, me, staff, maxStaff, online, convs, contacts, nowMs, reload, onShowChats, onChangePassword, demo, onShowHow, renderDashboard,
 }: {
   token: string;
   me: Staff;
@@ -1207,6 +1743,12 @@ function StaffView({
   nowMs: number;
   reload: () => void;
   onShowChats: () => void;
+  onChangePassword: () => void;
+  /** The tour is showing how to add someone: the form is open with example values. */
+  demo: boolean;
+  onShowHow: () => void;
+  /** What this person sees on their own dashboard (owners only). */
+  renderDashboard: (s: Staff, head: React.ReactNode, extra: React.ReactNode) => React.ReactNode;
 }) {
   const isOwner = me.role === 'owner';
   // Every account except the main admin counts as a staff seat.
@@ -1216,6 +1758,8 @@ function StaffView({
   const today = new Date(nowMs).toISOString().slice(0, 10);
   const [dialog, setDialog] = useState<StaffDialog | null>(null);
   const [notice, setNotice] = useState('');
+  const [openUser, setOpenUser] = useState('');
+  const opened = isOwner && !demo ? staff.find((s) => s.username === openUser) : undefined;
 
   const stats = (username: string) => {
     const mine = Object.values(convs).filter((c) => c.assignedTo === username);
@@ -1234,6 +1778,78 @@ function StaffView({
     reload();
   };
 
+  const seen = (s: Staff) => {
+    const isOnline = onlineSet.has(s.username);
+    return (
+      <p className={`ca-team-seen${isOnline ? ' is-online' : ''}`}>
+        {isOnline ? 'Online now' : s.lastLoginAt ? `Last signed in ${fullDate(s.lastLoginAt)}` : 'Has not signed in yet'}
+        {s.mustChange && <span className="ca-tag ca-tag-book">Default password</span>}
+      </p>
+    );
+  };
+  const numbers = (s: Staff) => {
+    const st = stats(s.username);
+    return (
+      <dl className="ca-team-stats">
+        <div><dt>Open chats</dt><dd>{st.open}</dd></div>
+        <div><dt>All chats</dt><dd>{st.chats}</dd></div>
+        <div><dt>Customers</dt><dd>{st.contacts}</dd></div>
+        <div className={st.due ? 'is-due' : ''}><dt>Follow-ups due</dt><dd>{st.due}</dd></div>
+      </dl>
+    );
+  };
+  const manage = (s: Staff) => {
+    const isMe = s.username === me.username;
+    return (
+      <>
+        {isMe && <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={onChangePassword}>Change my password</button>}
+        {isOwner && <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setDialog({ kind: 'edit', staff: s })}>Edit</button>}
+        {isOwner && !isMe && <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setDialog({ kind: 'password', staff: s })}>Reset password</button>}
+        {isOwner && !isMe && <button type="button" className="ca-btn ca-btn-danger ca-btn-sm" onClick={() => setDialog({ kind: 'delete', staff: s })}>Delete</button>}
+      </>
+    );
+  };
+  const dialogs = (
+    <>
+      {dialog?.kind === 'add' && <StaffForm token={token} taken={staff.map((s) => s.username)} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'edit' && <StaffForm token={token} staff={dialog.staff} me={me} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'password' && <ResetPassword token={token} staff={dialog.staff} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'delete' && <DeleteStaff token={token} staff={dialog.staff} onClose={() => setDialog(null)} onDone={done} />}
+    </>
+  );
+
+  if (opened) {
+    return (
+      <>
+        {renderDashboard(
+          opened,
+          <div className="ca-person">
+            <button type="button" className="ca-link" onClick={() => setOpenUser('')}>← All staff</button>
+            <div className="ca-team-top">
+              <span className="ca-avatar ca-avatar-lg">{initials(opened.name)}</span>
+              <div className="ca-team-who">
+                <h1>{opened.name}</h1>
+                <span className="ca-muted">{opened.username}</span>
+                <span className="ca-team-branch">{roleLabel(opened)} · {opened.role === 'owner' ? 'All branches' : branchLabel(opened.branch)}</span>
+              </div>
+            </div>
+            {seen(opened)}
+          </div>,
+          <div className="ca-person-more">
+            {notice && <p className="ca-ok" role="status">{notice}</p>}
+            <div className="ca-team-actions">{manage(opened)}</div>
+            <div className="ca-panel">
+              <div className="ca-panel-head"><h2>Assigned to {opened.name}</h2></div>
+              {numbers(opened)}
+            </div>
+            <p className="ca-muted">Below is what {opened.name} sees: {opened.role === 'owner' || !opened.branch ? 'every branch' : `the ${opened.branch} branch`}{opened.role === 'owner' || !opened.branch ? '' : ', plus anything assigned to them by name'}.</p>
+          </div>,
+        )}
+        {dialogs}
+      </>
+    );
+  }
+
   return (
     <section className="ca-crm ca-team">
       <div className="ca-crm-main">
@@ -1243,9 +1859,12 @@ function StaffView({
             <p className="ca-muted">{onlineSet.size} online now · {staff.length} {staff.length === 1 ? 'account' : 'accounts'}</p>
           </div>
           {isOwner && (
-            <button type="button" className="ca-btn ca-btn-primary" onClick={() => setDialog({ kind: 'add' })} disabled={full} title={full ? 'All staff places are in use' : undefined}>
-              + Add staff
+            <div className="ca-row">
+            <button type="button" className="ca-btn ca-btn-ghost" onClick={onShowHow}>Show me how</button>
+            <button type="button" className="ca-btn ca-btn-primary ca-add-btn" onClick={() => setDialog({ kind: 'add' })} disabled={full} title={full ? 'All staff places are in use' : undefined}>
+              Add staff
             </button>
+            </div>
           )}
         </div>
 
@@ -1263,60 +1882,46 @@ function StaffView({
 
         <ul className="ca-team-grid">
           {staff.map((s) => {
-            const st = stats(s.username);
             const isOnline = onlineSet.has(s.username);
             const isMe = s.username === me.username;
             return (
-              <li key={s.username} className="ca-team-card">
+              <li key={s.username} className={`ca-team-card${isOwner ? ' is-link' : ''}`}>
                 <div className="ca-team-top">
                   <span className="ca-avatar ca-avatar-lg">
                     {initials(s.name)}
                     {isOnline && <i className="ca-dot" aria-label="Online" />}
                   </span>
                   <div className="ca-team-who">
-                    <strong>{s.name}{isMe && <small className="ca-muted"> (you)</small>}</strong>
-                    <span className="ca-muted">@{s.username}</span>
+                    <strong>{isOwner ? <button type="button" onClick={() => { setNotice(''); setOpenUser(s.username); }}>{s.name}</button> : s.name}{isMe && <small className="ca-muted"> (you)</small>}</strong>
+                    <span className="ca-muted">{s.username}</span>
+                    <span className="ca-team-branch">{s.role === 'owner' ? 'All branches' : branchLabel(s.branch)}</span>
                   </div>
-                  <span className={`ca-tag ${s.role === 'owner' ? '' : 'ca-tag-soft'}`}>{s.role === 'owner' ? 'Owner' : 'Staff'}</span>
+                  <span className={`ca-tag ${s.role === 'owner' ? '' : 'ca-tag-soft'}`}>{roleLabel(s)}</span>
                 </div>
-                <p className={`ca-team-seen${isOnline ? ' is-online' : ''}`}>
-                  {isOnline ? 'Online now' : s.lastLoginAt ? `Last signed in ${fullDate(s.lastLoginAt)}` : 'Has not signed in yet'}
-                </p>
-                <dl className="ca-team-stats">
-                  <div><dt>Open chats</dt><dd>{st.open}</dd></div>
-                  <div><dt>All chats</dt><dd>{st.chats}</dd></div>
-                  <div><dt>Contacts</dt><dd>{st.contacts}</dd></div>
-                  <div className={st.due ? 'is-due' : ''}><dt>Follow-ups due</dt><dd>{st.due}</dd></div>
-                </dl>
+                {seen(s)}
+                {numbers(s)}
                 <div className="ca-team-actions">
-                  {st.open > 0 && <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={onShowChats}>View chats</button>}
-                  {isOwner && (
-                    <>
-                      <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setDialog({ kind: 'edit', staff: s })}>Edit</button>
-                      <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setDialog({ kind: 'password', staff: s })}>Reset password</button>
-                      {!isMe && <button type="button" className="ca-btn ca-btn-danger ca-btn-sm" onClick={() => setDialog({ kind: 'delete', staff: s })}>Delete</button>}
-                    </>
-                  )}
+                  {isOwner && <button type="button" className="ca-btn ca-btn-primary ca-btn-sm" onClick={() => { setNotice(''); setOpenUser(s.username); }}>View dashboard</button>}
+                  {stats(s.username).open > 0 && !isOwner && <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={onShowChats}>View chats</button>}
+                  {manage(s)}
                 </div>
               </li>
             );
           })}
-          {isOwner && Array.from({ length: Math.max(0, maxStaff - used) }, (_, i) => (
-            <li key={`free-${i}`} className="ca-team-card is-free">
+          {isOwner && !full && (
+            <li className="ca-team-card is-free">
               <button type="button" onClick={() => setDialog({ kind: 'add' })}>
                 <span aria-hidden="true">+</span>
-                Free staff place
+                Add staff
               </button>
             </li>
-          ))}
+          )}
         </ul>
-        {!isOwner && <p className="ca-muted ca-team-note">Only owners can add or change staff accounts.</p>}
+        {!isOwner && <p className="ca-muted ca-team-note">Only the admin can add or change staff accounts.</p>}
       </div>
 
-      {dialog?.kind === 'add' && <StaffForm token={token} onClose={() => setDialog(null)} onDone={done} />}
-      {dialog?.kind === 'edit' && <StaffForm token={token} staff={dialog.staff} me={me} onClose={() => setDialog(null)} onDone={done} />}
-      {dialog?.kind === 'password' && <ResetPassword token={token} staff={dialog.staff} onClose={() => setDialog(null)} onDone={done} />}
-      {dialog?.kind === 'delete' && <DeleteStaff token={token} staff={dialog.staff} onClose={() => setDialog(null)} onDone={done} />}
+      {demo && <StaffForm token={token} demo taken={staff.map((s) => s.username)} onClose={() => {}} onDone={() => {}} />}
+      {dialogs}
     </section>
   );
 }
@@ -1338,53 +1943,68 @@ function useBusy() {
   return { busy, error, setError, run };
 }
 
-/** Add a staff account, or edit name and role of an existing one. */
-function StaffForm({ token, staff, me, onClose, onDone }: { token: string; staff?: Staff; me?: Staff; onClose: () => void; onDone: (msg: string) => void }) {
+/** Add a staff account for a branch, or edit name, branch and role of an existing one. */
+function StaffForm({ token, staff, me, taken = [], demo, onClose, onDone }: { demo?: boolean; token: string; staff?: Staff; me?: Staff; taken?: string[]; onClose: () => void; onDone: (msg: string) => void }) {
   const editing = !!staff;
-  const [form, setForm] = useState({ username: staff?.username || '', name: staff?.name || '', password: editing ? '' : makePassword(), role: staff?.role || 'agent' });
+  const suggest = (branch: string) => ({ branch, name: `${branchShort(branch)} reception`, password: DEFAULT_PASSWORD });
+  const [form, setForm] = useState(() => ({
+    username: staff?.username || '', name: staff?.name || '', password: DEFAULT_PASSWORD, role: staff?.role || 'agent', job: staff ? staff.job || '' : 'receptionist', branch: staff?.branch || '',
+    ...(demo ? { ...suggest(BRANCHES[0].value), username: 'name@example.com' } : {}),
+  }));
+  // Choosing the branch fills in the rest; anything can still be changed by hand.
+  const pickBranch = (branch: string) => setForm((p) => ({ ...p, ...(editing ? { branch } : suggest(branch)) }));
   const { busy, error, setError, run } = useBusy();
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (demo) return;
+    if (!editing && form.role === 'agent' && !form.branch) return setError('Choose the branch this person works for.');
+    if (!editing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.username.trim())) return setError('Enter their email address. They sign in with it.');
+    if (!editing && taken.includes(form.username.trim())) return setError('That email address already has an account.');
     if (!editing && form.password.length < 8) return setError('Use at least 8 characters for the password.');
     run(async () => {
       if (editing) {
-        await api(`/api/admin/admins/${encodeURIComponent(staff.username)}`, token, { method: 'PATCH', body: JSON.stringify({ name: form.name, role: form.role }) });
+        await api(`/api/admin/admins/${encodeURIComponent(staff.username)}`, token, { method: 'PATCH', body: JSON.stringify({ name: form.name, role: form.role, job: form.job, branch: form.branch }) });
         onDone(`Saved changes for ${form.name || staff.username}.`);
       } else {
         await api('/api/admin/admins', token, { method: 'POST', body: JSON.stringify(form) });
-        onDone(`Account “${form.username}” created. Password: ${form.password}  (share it with them, then they can change it).`);
+        onDone(`Account created. Email: ${form.username.trim()} · Default password: ${form.password} (share both; they are asked to change the password after signing in).`);
       }
     });
   };
 
   return (
     <Modal title={editing ? `Edit ${staff.name}` : 'Add a staff account'} onClose={onClose}>
-      <form className="ca-form" onSubmit={submit}>
-        <div className="ca-grid2">
+      <form className="ca-form" onSubmit={submit} onInput={() => setError('')} noValidate>
+        <div className="ca-field ca-sf-branch">
+          <span id="staff-branch">Branch</span>
+          <Select value={form.branch} onChange={pickBranch} placeholder="Choose a branch" options={editing ? [{ value: '', label: 'All branches' }, ...BRANCHES] : BRANCHES} aria-labelledby="staff-branch" />
+        </div>
+        <div className="ca-grid2 ca-sf-login">
           <label className="ca-field">
             <span>Display name</span>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Reception desk" autoFocus maxLength={60} />
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Reception desk" maxLength={60} />
           </label>
           <label className="ca-field">
-            <span>Username</span>
-            <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} autoCapitalize="none" spellCheck={false} placeholder="e.g. reception" disabled={editing} maxLength={32} />
+            <span>Email (used to sign in)</span>
+            <input type="email" inputMode="email" autoComplete="off" required={!editing} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} autoCapitalize="none" spellCheck={false} placeholder="name@example.com" disabled={editing} maxLength={64} />
           </label>
           {!editing && (
             <label className="ca-field">
-              <span>Password</span>
+              <span>Default password</span>
               <span className="ca-pw-row">
                 <input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" spellCheck={false} />
-                <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setForm({ ...form, password: makePassword() })}>Generate</button>
+                <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setForm({ ...form, password: makePassword(form.branch) })}>Generate</button>
               </span>
             </label>
           )}
           <div className="ca-field">
             <span id="staff-role">Role</span>
             <Select
-              value={form.role}
+              value={form.role === 'owner' ? 'owner' : form.job}
+              placeholder="Choose a role"
               options={ROLE_OPTIONS}
-              onChange={(v) => setForm({ ...form, role: v as Staff['role'] })}
+              onChange={(v) => setForm({ ...form, role: v === 'owner' ? 'owner' : 'agent', job: v === 'owner' ? '' : v, password: v === 'owner' && form.password === DEFAULT_PASSWORD ? makePassword() : form.password })}
               aria-labelledby="staff-role"
               disabled={editing && staff.username === me?.username}
             />
@@ -1393,7 +2013,7 @@ function StaffForm({ token, staff, me, onClose, onDone }: { token: string; staff
         {error && <p className="ca-error" role="alert">{error}</p>}
         <div className="ca-modal-actions">
           <button type="button" className="ca-btn ca-btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="ca-btn ca-btn-primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create account'}</button>
+          <button type="submit" className="ca-btn ca-btn-primary ca-sf-save" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create account'}</button>
         </div>
       </form>
     </Modal>
@@ -1401,7 +2021,7 @@ function StaffForm({ token, staff, me, onClose, onDone }: { token: string; staff
 }
 
 function ResetPassword({ token, staff, onClose, onDone }: { token: string; staff: Staff; onClose: () => void; onDone: (msg: string) => void }) {
-  const [pw, setPw] = useState(makePassword);
+  const [pw, setPw] = useState(() => (staff.role === 'owner' ? makePassword() : DEFAULT_PASSWORD));
   const { busy, error, setError, run } = useBusy();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1415,13 +2035,13 @@ function ResetPassword({ token, staff, onClose, onDone }: { token: string; staff
     <Modal title={`Reset password for ${staff.name}`} onClose={onClose}>
       <form className="ca-form" onSubmit={submit}>
         <label className="ca-field">
-          <span>New password</span>
+          <span>New default password</span>
           <span className="ca-pw-row">
             <input type="text" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" spellCheck={false} autoFocus />
-            <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setPw(makePassword())}>Generate</button>
+            <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" onClick={() => setPw(makePassword(staff.branch))}>Generate</button>
           </span>
         </label>
-        <p className="ca-muted">They will be signed out and need this password to sign in again.</p>
+        <p className="ca-muted">They will be signed out. They sign in with this password and are asked to change it.</p>
         {error && <p className="ca-error" role="alert">{error}</p>}
         <div className="ca-modal-actions">
           <button type="button" className="ca-btn ca-btn-ghost" onClick={onClose}>Cancel</button>
@@ -1436,7 +2056,7 @@ function DeleteStaff({ token, staff, onClose, onDone }: { token: string; staff: 
   const { busy, error, run } = useBusy();
   return (
     <Modal title={`Delete ${staff.name}?`} onClose={onClose}>
-      <p>The account <strong>@{staff.username}</strong> will be removed and signed out. Their chats and contacts stay, but will no longer be assigned to anyone who can sign in.</p>
+      <p>The account <strong>{staff.username}</strong> will be removed and signed out. Their chats and contacts stay, but will no longer be assigned to anyone who can sign in.</p>
       {error && <p className="ca-error" role="alert">{error}</p>}
       <div className="ca-modal-actions">
         <button type="button" className="ca-btn ca-btn-ghost" onClick={onClose}>Cancel</button>
@@ -1456,45 +2076,55 @@ function DeleteStaff({ token, staff, onClose, onDone }: { token: string; staff: 
   );
 }
 
-function PasswordModal({ token, onClose }: { token: string; onClose: () => void }) {
-  const [current, setCurrent] = useState('');
+/** Own password: just the new one, visible while typing if they want to check it. */
+function PasswordForm({ token, onDone }: { token: string; onDone: () => void }) {
   const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const { busy, error, setError, run } = useBusy();
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
     if (next.length < 8) return setError('Use at least 8 characters for the new password.');
-    if (next !== confirm) return setError('The new passwords don’t match.');
-    setBusy(true);
-    try {
-      await api('/api/admin/password', token, { method: 'POST', body: JSON.stringify({ current, next }) });
-      setDone(true);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+    run(async () => {
+      await api('/api/admin/password', token, { method: 'POST', body: JSON.stringify({ next }) });
+      onDone();
+    });
   };
 
   return (
-    <Modal title="Change my password" onClose={onClose}>
+    <form className="ca-form" onSubmit={submit}>
+      <label className="ca-field">
+        <span>New password (at least 8 characters)</span>
+        <span className="ca-pass">
+          <input type={show ? 'text' : 'password'} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" maxLength={200} autoFocus />
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? 'Hide' : 'Show'}</button>
+        </span>
+      </label>
+      {error && <p className="ca-error" role="alert">{error}</p>}
+      <button type="submit" className="ca-btn ca-btn-primary" disabled={busy || !next}>{busy ? 'Saving…' : 'Change password'}</button>
+    </form>
+  );
+}
+
+/** `reminder`: opened by itself because they signed in with the default password again. */
+function PasswordModal({ token, reminder, onDone, onClose }: { token: string; reminder?: boolean; onDone: () => void; onClose: () => void }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Modal title={reminder ? 'Change your password' : 'Change my password'} onClose={onClose}>
       {done ? (
         <>
-          <p className="ca-ok">Your password has been changed.</p>
+          <p className="ca-ok">Your password has been changed. Your other devices were signed out.</p>
           <button type="button" className="ca-btn ca-btn-primary" onClick={onClose}>Done</button>
         </>
       ) : (
-        <form className="ca-form" onSubmit={submit}>
-          <label className="ca-field"><span>Current password</span><input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" autoFocus /></label>
-          <label className="ca-field"><span>New password</span><input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" /></label>
-          <label className="ca-field"><span>Repeat new password</span><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></label>
-          {error && <p className="ca-error" role="alert">{error}</p>}
-          <button type="submit" className="ca-btn ca-btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
-        </form>
+        <>
+          {reminder && <p className="ca-alert">You are still using the default password, so other people could guess it and open patient details. Please choose your own.</p>}
+          <PasswordForm token={token} onDone={() => {
+            setDone(true);
+            onDone();
+          }} />
+          {reminder && <button type="button" className="ca-link ca-later" onClick={onClose}>Remind me next time</button>}
+        </>
       )}
     </Modal>
   );

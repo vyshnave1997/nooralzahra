@@ -2,6 +2,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import type { Db } from 'mongodb';
 import { getDb } from './mongo';
+import { time24 } from '@/components/chat-admin/appointments';
 
 /**
  * CRM contacts, shared with the live chat (server/chat/crm.mjs uses the same
@@ -54,7 +55,7 @@ export async function saveLead(input: LeadInput) {
   const clinic = clean(input.clinic, 80);
   const service = clean(input.service, 80);
   const date = clean(input.date, 20);
-  const time = clean(input.time, 20);
+  const time = time24(clean(input.time, 20));
   const message = clean(input.message, 2000);
   const pKey = phoneKey(phone);
   if (!pKey && !email) return { saved: false as const, reason: 'no phone or email' };
@@ -73,13 +74,18 @@ export async function saveLead(input: LeadInput) {
 
   const existing = await contacts.findOne(pKey ? { phoneKey: pKey } : { emailKey: email });
   if (existing) {
-    const $set: Record<string, unknown> = { updatedAt: now, lastActivityAt: now, updatedBy: 'website' };
+    // formPending: waits under "Website forms" in the inbox until staff mark it as done.
+    const $set: Record<string, unknown> = { updatedAt: now, lastActivityAt: now, updatedBy: 'website', formPending: true, lastForm: input.source, formAt: now };
+    if (message) $set.request = message.slice(0, 500);
     if (name && !existing.name) $set.name = name;
     if (phone && !existing.phone) { $set.phone = phone; $set.phoneKey = pKey; }
     if (email && !existing.email) { $set.email = email; $set.emailKey = email; }
     if (clinic) $set.clinic = clinic;
     if (service) $set.interest = service;
-    if (input.source === 'booking' && (date || time)) $set.appointment = { date, time };
+    if (input.source === 'booking' && (date || time)) {
+      $set.appointment = { date, time, confirmed: false }; // until staff accept it
+      if (!message) $set.request = '';
+    }
     if (existing.status === 'lost') $set.status = 'new';
     await contacts.updateOne(
       { _id: existing._id },
@@ -104,7 +110,11 @@ export async function saveLead(input: LeadInput) {
     sources: [input.source],
     owner: null,
     followUpAt: null,
-    appointment: input.source === 'booking' && (date || time) ? { date, time } : null,
+    appointment: input.source === 'booking' && (date || time) ? { date, time, confirmed: false } : null,
+    request: message.slice(0, 500),
+    formPending: true,
+    lastForm: input.source,
+    formAt: now,
     notes: '',
     tags: [],
     conversationId: null,

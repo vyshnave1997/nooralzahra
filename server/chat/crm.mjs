@@ -38,6 +38,42 @@ export async function list() {
   return docs.map(toPublic);
 }
 
+/** Every customer with the full history, for the backup. */
+export async function exportAll() {
+  return (await contacts.find({}).toArray()).map(toPublic);
+}
+
+/** Adds customers from a backup. Anyone already here (same id, phone or email) is left alone. */
+export async function importAll(items) {
+  const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : now());
+  let added = 0;
+  for (const c of items.slice(0, 5000)) {
+    if (!c || !/^[\w-]{6,64}$/.test(c.id || '')) continue;
+    const fields = editable({ name: '', phone: '', email: '', clinic: '', interest: '', notes: '', status: 'new', owner: null, followUpAt: null, tags: [], appointment: null, ...c });
+    if (!fields.name && !fields.phoneKey && !fields.email) continue;
+    const same = [{ _id: c.id }, ...(fields.phoneKey ? [{ phoneKey: fields.phoneKey }] : fields.email ? [{ emailKey: fields.email }] : [])];
+    if (await contacts.findOne({ $or: same })) continue;
+    const source = SOURCES.includes(c.source) ? c.source : 'manual';
+    await contacts.insertOne({
+      status: 'new',
+      ...fields,
+      _id: c.id,
+      source,
+      sources: Array.isArray(c.sources) ? c.sources.filter((s) => SOURCES.includes(s)) : [source],
+      request: clean(c.request, 500),
+      conversationId: clean(c.conversationId, 64) || null,
+      page: clean(c.page, 200),
+      createdAt: iso(c.createdAt),
+      updatedAt: iso(c.updatedAt),
+      lastActivityAt: iso(c.lastActivityAt),
+      updatedBy: 'import',
+      activity: (Array.isArray(c.activity) ? c.activity : []).slice(-300).map((a) => ({ ...activityItem(a?.type, a?.text, clean(a?.by, 60)), at: iso(a?.at) })),
+    });
+    added += 1;
+  }
+  return added;
+}
+
 export async function get(id) {
   return toPublic(await contacts.findOne({ _id: id }));
 }
@@ -52,12 +88,13 @@ function editable(body) {
   if ('interest' in body) out.interest = clean(body.interest, 80);
   if ('notes' in body) out.notes = clean(body.notes, 4000);
   if ('status' in body && STATUSES.includes(body.status)) out.status = body.status;
-  if ('owner' in body) out.owner = body.owner ? clean(body.owner, 32) : null;
+  if (body.formPending === false) out.formPending = false; // an enquiry from a website form has been dealt with
+  if ('owner' in body) out.owner = body.owner ? clean(body.owner, 64) : null;
   if ('followUpAt' in body) out.followUpAt = /^\d{4}-\d{2}-\d{2}$/.test(body.followUpAt || '') ? body.followUpAt : null;
   if ('tags' in body && Array.isArray(body.tags)) out.tags = [...new Set(body.tags.map((t) => clean(t, 30)).filter(Boolean))].slice(0, 12);
   if ('appointment' in body) {
     const a = body.appointment;
-    out.appointment = a && (a.date || a.time) ? { date: clean(a.date, 20), time: clean(a.time, 20) } : null;
+    out.appointment = a && (a.date || a.time) ? { date: clean(a.date, 20), time: clean(a.time, 20), ...(typeof a.confirmed === 'boolean' ? { confirmed: a.confirmed } : {}) } : null;
   }
   return out;
 }
@@ -117,21 +154,27 @@ export async function remove(id) {
   return r.deletedCount > 0;
 }
 
-/** A visitor shared their details in the chat: create or update their contact. Returns the contact or null. */
-export async function fromChat(conv) {
+/**
+ * A visitor shared their details in the chat: create or update their contact. Returns the contact or null.
+ * Someone new writing from the same browser (another phone number) becomes a customer of their own.
+ * `corrected`: staff fixed the details, so it is still the same person and the contact takes them over.
+ */
+export async function fromChat(conv, { corrected = false } = {}) {
   const p = conv.profile || {};
   const pKey = phoneKey(p.phone);
   const email = clean(p.email, 120).toLowerCase();
   if (!pKey && !email) return null;
   const t = now();
-  const existing =
-    (await contacts.findOne({ conversationId: conv.id })) ||
-    (await contacts.findOne(pKey ? { phoneKey: pKey } : { emailKey: email }));
+  const linked = await contacts.findOne({ conversationId: conv.id });
+  const samePerson = linked && (corrected || !pKey || !linked.phoneKey || linked.phoneKey === pKey);
+  const existing = samePerson ? linked : await contacts.findOne(pKey ? { phoneKey: pKey } : { emailKey: email });
+  // The chat now belongs to the person writing.
+  if (linked && !samePerson) await contacts.updateOne({ _id: linked._id }, { $set: { conversationId: null } });
   if (existing) {
     const $set = { updatedAt: t, updatedBy: 'chat', conversationId: conv.id };
-    if (p.name && !existing.name) $set.name = clean(p.name, 80);
-    if (p.phone && !existing.phone) { $set.phone = clean(p.phone, 30); $set.phoneKey = pKey; }
-    if (email && !existing.email) { $set.email = email; $set.emailKey = email; }
+    if (p.name && (corrected || !existing.name)) $set.name = clean(p.name, 80);
+    if (p.phone && (corrected || !existing.phone)) { $set.phone = clean(p.phone, 30); $set.phoneKey = pKey; }
+    if (email && (corrected || !existing.email)) { $set.email = email; $set.emailKey = email; }
     if (p.clinic) $set.clinic = clean(p.clinic, 80);
     const upd = { $set, $addToSet: { sources: 'chat' } };
     if (existing.conversationId !== conv.id) {
@@ -156,17 +199,23 @@ export async function fromChat(conv) {
 }
 
 /** The visitor asked for an appointment in the chat: save it on their contact. Returns the contact or null. */
-export async function bookingFromChat(conv, { date, time, service }) {
+export async function bookingFromChat(conv, { date, time, service, message }) {
   const contact = await fromChat(conv);
   if (!contact) return null;
   const t = now();
-  const $set = { appointment: { date, time }, followUpAt: date, updatedAt: t, lastActivityAt: t, updatedBy: 'chat' };
+  const $set = { appointment: { date, time, confirmed: false }, followUpAt: date, updatedAt: t, lastActivityAt: t, updatedBy: 'chat' };
   if (service) $set.interest = clean(service, 80);
-  const text = `Appointment requested in chat: ${date} at ${time}${service ? ` · ${service}` : ''}`;
+  $set.request = clean(message, 500); // what they wrote with this appointment
+  const text = `Appointment requested in chat: ${date} at ${time}${service ? ` · ${service}` : ''}${message ? `. “${clean(message, 500)}”` : ''}`;
   await contacts.updateOne({ _id: contact.id }, { $set, $push: { activity: { $each: [activityItem('booking', text, 'chat')], $slice: -300 } } });
   return get(contact.id);
 }
 
+/** Website bookings used to be saved as "04:00 PM". */
+const time24 = (t) => {
+  const m = /^(\d{1,2}):(\d{2}) ?([AP])M$/i.exec(t || '');
+  return m ? `${String((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)).padStart(2, '0')}:${m[2]}` : t;
+};
 const dubaiToday = () => new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
 
 /**
@@ -177,13 +226,13 @@ export async function setAppointment(id, { date, time, service }, by) {
   const before = await contacts.findOne({ _id: id });
   if (!before) return null;
   const t = now();
-  const $set = { appointment: { date, time }, followUpAt: date, status: 'booked', updatedAt: t, lastActivityAt: t, updatedBy: by };
+  const $set = { appointment: { date, time, confirmed: true }, formPending: false, followUpAt: date, status: 'booked', updatedAt: t, lastActivityAt: t, updatedBy: by };
   if (service) $set.interest = clean(service, 80);
   const log = [];
   if (before.status !== 'booked') log.push(activityItem('status', `Status: ${STATUS_LABEL[before.status] || before.status} → Booked`, by));
   const old = before.appointment;
   const what = service ? ` · ${service}` : '';
-  if (old?.date && (old.date !== date || old.time !== time)) {
+  if (old?.date && (old.date !== date || time24(old.time) !== time)) {
     log.push(activityItem('booking', `Appointment rescheduled: ${old.date} ${old.time} → ${date} at ${time}${what}`, by));
   } else {
     log.push(activityItem('booking', `Appointment confirmed: ${date} at ${time}${what}`, by));
@@ -198,7 +247,7 @@ export async function clearAppointment(id, reason, by, fallback = null) {
   if (!before) return null;
   const appt = before.appointment || fallback;
   const t = now();
-  const $set = { appointment: null, followUpAt: dubaiToday(), updatedAt: t, lastActivityAt: t, updatedBy: by };
+  const $set = { appointment: null, formPending: false, followUpAt: dubaiToday(), updatedAt: t, lastActivityAt: t, updatedBy: by };
   const log = [];
   if (before.status === 'booked') {
     $set.status = 'contacted';

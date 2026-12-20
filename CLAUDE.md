@@ -43,7 +43,7 @@ The accordion system uses jQuery's `slideUp`/`slideDown` on elements with the `.
 
 `data/services.ts` and `data/clinics.ts` are the data sources (`data/branches.ts` now just re-exports clinics for old imports).
 
-`clinicsData` lists all 4 clinics (Al Ghubaiba = main, Deira, a third clinic, and a new clinic marked `openingSoon`). Every clinic offers every care type (`dental`, `gp`, `lab`). Clinics 3 and 4 are placeholders marked `TODO`: while `address` is empty the site shows "Address coming soon" and hides the directions button. Area names are per language. The clinics page lives at `/branches` (`components/ClinicsPage.tsx`), clinic cards are `components/ClinicCard.tsx`, and a card's "Book" button preselects that clinic in the booking modal via `data-clinic`.
+`clinicsData` lists the 3 clinics (Al Ghubaiba = main, Deira, and DIC = Dubai Internet City). Every clinic offers every care type (`dental`, `gp`, `lab`). A clinic can be marked `openingSoon`. The clinic count is also written out in the dictionaries (hero, clinics intro, footer) and `data/services.ts`. While `address` is empty the site shows "Address coming soon" and hides the directions button. Area names are per language. The clinics page lives at `/branches` (`components/ClinicsPage.tsx`), clinic cards are `components/ClinicCard.tsx`, and a card's "Book" button preselects that clinic in the booking modal via `data-clinic`.
 
 Services with `category: 'medical'` (General Practitioner, Laboratory & Blood Tests) are shown in their own homepage section and megamenu column and are left out of the dental "Treatments" list.
 
@@ -93,7 +93,22 @@ Five languages: `en`, `ar` (RTL), `hi`, `ml`, `fr`. Dictionaries are in `lib/i18
 
 ### Chat widget
 
-`components/ChatWidget.tsx` talks to the chat through `/api/chat/visitor` with a `ChatLink` (WebSocket-like: `onopen`, `onmessage`, `onclose`, `send`), checking every 2.5 s while the chat is open, 8 s while it's closed and 20 s in a background tab. `lib/chat.ts` uses the page's origin unless `NEXT_PUBLIC_CHAT_URL` is set. The staff console at `/crm` (`components/chat-admin/`) signs in via `/api/admin/login` and stays live through `/api/admin/live`; owners manage up to `MAX_STAFF` staff accounts. Frame types are the same as before (e.g. `message`, `typing`, `booking`, `confirm_booking`); the console also gets an `online` frame listing visitors seen in the last 30 s. Website enquiries (`lib/crm.ts`) post a `contact` event so they appear in the console straight away. The widget only connects once a visitor opens the chat; after that it reconnects on every page load so replies from staff arrive. `openChat()` opens it from anywhere (used by the hero and CTA buttons).
+`components/ChatWidget.tsx` talks to the chat through `/api/chat/visitor` with a `ChatLink` (WebSocket-like: `onopen`, `onmessage`, `onclose`, `send`), checking every 2.5 s while the chat is open, 8 s while it's closed and 20 s in a background tab. `lib/chat.ts` uses the page's origin unless `NEXT_PUBLIC_CHAT_URL` is set. The staff console at `/crm` (`components/chat-admin/`) signs in via `/api/admin/login` and stays live through `/api/admin/live`; the admin manages up to `MAX_STAFF` (default 10) staff accounts. Frame types are the same as before (e.g. `message`, `typing`, `booking`, `confirm_booking`); the console also gets an `online` frame listing visitors seen in the last 30 s. Website enquiries (`lib/crm.ts`) post a `contact` event so they appear in the console straight away. The widget only connects once a visitor opens the chat; after that it reconnects on every page load so replies from staff arrive. `openChat()` opens it from anywhere (used by the CTA band and footer buttons).
+
+### Chat form, auto-reply and CRM rules
+
+- **Chat start**: a short form (name, mobile, optional email, branch). If nobody from that branch is online, or nobody replies in `REPLY_WAIT_MS` (2 minutes, with a "please wait" note), the full form (`ChatRequestForm.tsx`, fields in `ChatFields.tsx`) opens. It is sent as a `request` frame and creates a customer.
+- **Auto-reply**: the question bank is `server/chat/faq.mjs` (id, keywords, answer in all five languages; first match wins, so specific topics go first). Only state facts that are on the website. `QUICK_IDS` in `bot.mjs` are the tappable questions.
+- **Branches**: `role: 'owner'` ("Admin" on screen) sees everything. Other staff see only records whose clinic contains their `branch`, plus what is assigned to them (`seesConv` / `seesContact` in `server/chat/index.mjs`). Records without a branch are for the admin only. `job` (`JOBS` in `components/chat-admin/shared.ts`) is a label and gives no extra access.
+- **Staff accounts**: people sign in with their email (the `_id`). New and reset accounts use `password123` and have `mustChange`: the first tour ends with "Change your password", and later sign-ins show a popup until they do. After 6 wrong sign-ins the address waits 15 minutes (a password reset clears it) and the login page says to contact the admin.
+- **Console** (`components/chat-admin/`): `ChatConsole.tsx` is the shell, inbox and Staff section; `Dashboard.tsx` is also used for each staff member's dashboard. `CrmGuide.tsx` holds the tour and Help center: update it when a feature changes. `sound.ts` has the five tunes.
+- **Website forms**: `/api/contact` saves booking and contact forms as customers (`lib/crm.ts`, `formPending`). They wait at the top of the Inbox. An appointment has `confirmed`; staff accept it (`acceptAppointment`), and `isAccepted` in `shared.ts` decides what counts as confirmed. Times are stored as `HH:MM`.
+- **Customer window**: `ContactDrawer` in `CrmView.tsx` is a centred dialog (`.ca-cust`), a bottom sheet on phones.
+- **Popups**: `.ca-popups` in `ChatConsole.tsx`, for new messages, forms and what is waiting on opening. Hidden during the tour.
+- **Charts**: ECharts through `Chart.tsx`, loaded only in the CRM. **Translation**: `translate.ts` uses Google when `GOOGLE_TRANSLATE_API_KEY` is set, otherwise the browser's own translator.
+- **Backup**: export and import of all chats and customers in Settings, admin only. Import never changes existing records.
+- **Scroll lock**: `lib/useScrollLock.ts` keeps the page still while the website chat or booking form is open (the template's Lenis scrolling ignores `overflow: hidden`).
+- **PWA**: `/crm` only (`public/crm.webmanifest`, `crm-sw.js`). The public site must stay non-installable.
 
 ### Booking modal trigger
 

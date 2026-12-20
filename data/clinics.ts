@@ -4,9 +4,7 @@ import type { Lang } from '@/lib/i18n';
  * All Noor Alzahra clinics. Every clinic offers every care type below
  * (dentistry, GP / family doctor, laboratory and blood tests).
  *
- * TODO (clinic owner): clinic 3 (DIC) still needs its `address` and `mapUrl`; clinic 4 is a placeholder. Fill in `area`, `address`,
- * `mapUrl` and, if different, `phone`. While `address` is empty the site shows
- * "Address coming soon" and a call button instead of a map link.
+ * While a clinic's `address` is empty the site shows "Address coming soon" and a call button instead of a map link.
  */
 
 export type CareType = 'dental' | 'gp' | 'lab';
@@ -54,8 +52,8 @@ export const clinicsData: Clinic[] = [
     name: 'Noor Alzahra – Deira',
     area: { en: 'Al Daghaya, Deira', ar: 'الضغاية، ديرة', hi: 'अल दग़ाया, देइरा', ml: 'അൽ ദഗായ, ദെയ്റ', fr: 'Al Daghaya, Deira' },
     address: 'Al Sabkha Rd, Al Daghaya, Deira, Dubai',
-    phone: '+971 56 296 8753',
-    whatsapp: '971562968753',
+    phone: '+971 52 719 6363',
+    whatsapp: '971527196363',
     email: 'care@nooralzahra.com',
     mapUrl: 'https://share.google/qME7rEHmuKrSvJuvb',
     image: '/images/clinic/deira.webp',
@@ -65,7 +63,7 @@ export const clinicsData: Clinic[] = [
     geo: { lat: 25.2715199, lng: 55.30222 }, // from the Google Maps embed above
   },
   {
-    // TODO: add the street address and mapUrl (until then the site shows "Address coming soon").
+    // TODO: the Google listing places this clinic in Dubai International City, but `area` and the page texts say Internet City. Confirm with the owner.
     id: 'dic',
     name: 'Noor Alzahra – DIC',
     area: {
@@ -75,27 +73,14 @@ export const clinicsData: Clinic[] = [
       ml: 'ദുബായ് ഇന്റർനെറ്റ് സിറ്റി',
       fr: 'Dubai Internet City',
     },
-    address: '',
-    phone: '+971 56 296 8753',
-    whatsapp: '971562968753',
+    address: 'Al Warsan First, Dubai International City, Dubai',
+    phone: '+971 58 562 7474',
+    whatsapp: '971585627474',
     email: 'care@nooralzahra.com',
-    mapUrl: '',
+    mapUrl: 'https://share.google/MFFWeiQOFeZhiafml',
+    mapEmbedUrl: 'https://www.google.com/maps?q=25.1700821,55.3965424&z=16&hl=en&output=embed',
+    geo: { lat: 25.1700821, lng: 55.3965424 }, // from the Google Maps listing
     image: '/images/clinic/dic.jpg',
     care: CARE_TYPES,
-  },
-  {
-    // TODO: placeholder — the new clinic (with the in-house laboratory). Fill in its details
-    // and set openingSoon to false on opening day.
-    id: 'new-clinic',
-    name: 'Noor Alzahra',
-    area: { en: '', ar: '', hi: '', ml: '', fr: '' },
-    address: '',
-    phone: '+971 56 296 8753',
-    whatsapp: '971562968753',
-    email: 'care@nooralzahra.com',
-    mapUrl: '',
-    image: '/images/clinic/6.jpg',
-    care: CARE_TYPES,
-    openingSoon: true,
   },
 ];

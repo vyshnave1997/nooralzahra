@@ -4,7 +4,10 @@ import { saveLead } from '@/lib/crm';
 
 export async function POST(req: Request) {
   try {
-    const { name, email, phone, message, service, date, time, clinic } = await req.json();
+    const { name, email, phone, message, service, date, time, clinic, form } = await req.json();
+
+    // The contact form also sends a clinic, so the enquiry reaches that branch in the CRM.
+    const isBooking = form !== 'contact' && !!(service || date || time || clinic);
 
     // Validate the input
     if (!name || (!email && !phone)) {
@@ -15,7 +18,7 @@ export async function POST(req: Request) {
     let saved = false;
     try {
       const result = await saveLead({
-        source: service || date || time || clinic ? 'booking' : 'contact',
+        source: isBooking ? 'booking' : 'contact',
         name, phone, email, clinic, service, date, time, message,
         page: req.headers.get('referer') || '',
       });
@@ -44,7 +47,6 @@ export async function POST(req: Request) {
       },
     });
 
-    const isBooking = service || date || time || clinic;
     const subjectTitle = isBooking ? `New Booking Request from ${name}` : `New Contact Form Submission from ${name}`;
 
     // Email content

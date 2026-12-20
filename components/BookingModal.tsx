@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { servicesData } from '@/data/services';
 import { clinicsData } from '@/data/clinics';
+import { useScrollLock } from '@/lib/useScrollLock';
 import { useI18n } from './LanguageProvider';
 
 type SubmitStatus = 'idle' | 'sending' | 'success' | 'error';
@@ -25,8 +26,6 @@ export default function BookingModal() {
     setToday(new Date().toISOString().split('T')[0]);
 
     const handleOpen = () => {
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
       setIsOpen(true);
     };
 
@@ -56,18 +55,16 @@ export default function BookingModal() {
       window.removeEventListener('hashchange', handleHashChange);
       window.removeEventListener('openBookingModal', handleOpen);
       document.removeEventListener('click', handleAnchorClick);
-      document.documentElement.style.overflow = '';
-      document.body.style.overflow = '';
     };
   }, []);
+
+  useScrollLock(isOpen, '.booking-modal-popup');
 
   const close = () => {
     if (window.location.hash === '#booking') {
       window.history.pushState(null, '', window.location.pathname + window.location.search);
     }
     setIsOpen(false);
-    document.documentElement.style.overflow = '';
-    document.body.style.overflow = '';
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -159,6 +156,7 @@ export default function BookingModal() {
       {/* Modal */}
       <div 
         className={`booking-modal-popup ${isOpen ? 'open' : ''}`}
+        data-lenis-prevent
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}

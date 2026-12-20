@@ -647,10 +647,10 @@ export const servicesData: ServiceData[] = [
       "Advice for the whole family, children included"
     ],
     whyChooseUs: [
-      "GP available at all four clinics",
+      "GP available at all three clinics",
       "Open every day, 10:00 AM to 10:30 PM",
       "Doctors who speak English, Arabic, Hindi and Malayalam",
-      "Laboratory on site for faster results"
+      "Blood samples taken in the same visit"
     ],
     testimonials: [
       { quote: "I came in with a fever after work and was seen quickly. The doctor explained everything and did my blood test right there.", name: "Faisal K." },
@@ -663,7 +663,7 @@ export const servicesData: ServiceData[] = [
       },
       {
         question: "Is the GP service available at every clinic?",
-        answer: "Yes. General Practitioner consultations are offered at all Noor Alzahra clinics, including our new clinic when it opens."
+        answer: "Yes. General Practitioner consultations are offered at all Noor Alzahra clinics."
       },
       {
         question: "What should I do in an emergency?",
@@ -682,7 +682,7 @@ export const servicesData: ServiceData[] = [
     mainImage: "/images/clinic/4.jpg",
     quoteImage: "/images/clinic/2.jpg",
     heroHeading: "Blood Tests and Laboratory Services Close to You",
-    heroDescription: "Get routine and specialised blood tests at any Noor Alzahra clinic. Our new clinic includes a full in-house laboratory, and samples from every clinic are processed there for quick, reliable results.",
+    heroDescription: "Get routine and specialised blood tests at any Noor Alzahra clinic. Samples are taken by trained staff, and a doctor can explain your results.",
     aboutHeading: "Which tests can I do?",
     aboutDescription: "We offer common blood and laboratory tests such as complete blood count (CBC), blood sugar and HbA1c, cholesterol and lipid profile, liver and kidney function, thyroid tests, vitamin D and B12, and urine tests. Tests can be ordered by our GPs or requested with a prescription from your own doctor.",
     procedure: [
@@ -692,7 +692,6 @@ export const servicesData: ServiceData[] = [
     ],
     keyBenefits: [
       "Sample collection available at all clinics",
-      "In-house laboratory at our new clinic",
       "Health check packages for routine screening",
       "Results explained by a doctor",
       "Open every day, including weekends"
@@ -714,7 +713,7 @@ export const servicesData: ServiceData[] = [
       },
       {
         question: "Can I do a blood test at any clinic?",
-        answer: "Yes. Sample collection is available at all Noor Alzahra clinics; the new clinic also has a full laboratory on site."
+        answer: "Yes. Sample collection is available at all Noor Alzahra clinics."
       },
       {
         question: "How long do results take?",

@@ -8,17 +8,18 @@ import ClinicCard from './ClinicCard';
 import { useI18n } from './LanguageProvider';
 import { openChat } from './ChatWidget';
 
-const TEAM: { slug: string; name: string; img: string; role: 'founder' | 'directorBranch' | 'orthodontist' | 'perio' | 'general' | 'gp' | 'directorInternetCity' }[] = [
-  { slug: 'dr-deviprabha', name: 'Dr. Deviprabha', img: '/images/DOC/devi.jpeg', role: 'founder' },
-  { slug: 'dr-arya-n-s', name: 'Dr. Arya N S', img: '/images/DOC/DR-ARYA-e1777893641789.webp', role: 'directorBranch' },
-  { slug: 'dr-aparna-s', name: 'Dr. Aparna S.', img: '/images/DOC/dr-aparna-s.webp', role: 'directorInternetCity' },
-  { slug: 'dr-almass-ahamed', name: 'Dr. Almass Ahamed', img: '/images/DOC/dr-almass-ahamed.webp', role: 'gp' },
-  { slug: 'dr-beema-thasneem', name: 'Dr. Beema Thasneem', img: '/images/DOC/Dr.-Beema-Thasneem.webp', role: 'general' },
-  { slug: 'dr-henna-km', name: 'Dr. Henna KM', img: '/images/DOC/Dr-Henna-KM.webp', role: 'general' },
-  { slug: 'dr-ajisa', name: 'Dr. Ajisa', img: '/images/DOC/Dr.Ajisa.webp', role: 'general' },
-  { slug: 'dr-venkata-amitha', name: 'Dr. Venkata Amitha', img: '/images/DOC/Dr.Venkata-Amitha.webp', role: 'general' },
-  { slug: 'dr-sreelekshmi-s', name: 'Dr. Sreelekshmi S.', img: '/images/DOC/Dr.Sreelekshmi.webp', role: 'general' },
-  { slug: 'dr-asifa-naureen-pk', name: 'Dr. Asifa Naureen PK', img: '/images/DOC/Dr-Asifa-naureen-pk', role: 'general' },
+/** `gap` = empty space above the head in the photo file (share of its height), used to line every head up. */
+const TEAM: { slug: string; name: string; img: string; gap: number; role: 'founder' | 'directorBranch' | 'orthodontist' | 'perio' | 'general' | 'gp' | 'directorInternetCity' }[] = [
+  { slug: 'dr-deviprabha', name: 'Dr. Deviprabha', img: '/images/DOC/devi.jpeg', role: 'founder', gap: 0.052 },
+  { slug: 'dr-arya-n-s', name: 'Dr. Arya N S', img: '/images/DOC/DR-ARYA-e1777893641789.webp', role: 'directorBranch', gap: 0.021 },
+  { slug: 'dr-aparna-s', name: 'Dr. Aparna S.', img: '/images/DOC/dr-aparna-s.webp', role: 'directorInternetCity', gap: 0.09 },
+  { slug: 'dr-almass-ahamed', name: 'Dr. Almass Ahamed', img: '/images/DOC/dr-almass-ahamed.webp', role: 'gp', gap: 0.043 },
+  { slug: 'dr-beema-thasneem', name: 'Dr. Beema Thasneem', img: '/images/DOC/Dr.-Beema-Thasneem.webp', role: 'general', gap: 0.033 },
+  { slug: 'dr-henna-km', name: 'Dr. Henna KM', img: '/images/DOC/Dr-Henna-KM.webp', role: 'general', gap: 0.023 },
+  { slug: 'dr-ajisa', name: 'Dr. Ajisa', img: '/images/DOC/Dr.Ajisa.webp', role: 'general', gap: 0 },
+  { slug: 'dr-venkata-amitha', name: 'Dr. Venkata Amitha', img: '/images/DOC/Dr.Venkata-Amitha.webp', role: 'general', gap: 0.037 },
+  { slug: 'dr-sreelekshmi-s', name: 'Dr. Sreelekshmi S.', img: '/images/DOC/Dr.Sreelekshmi.webp', role: 'general', gap: 0.021 },
+  { slug: 'dr-asifa-naureen-pk', name: 'Dr. Asifa Naureen PK', img: '/images/DOC/Dr-Asifa-naureen-pk', role: 'general', gap: 0.034 },
 ];
 
 /** Quick links under the hero buttons. */
@@ -101,7 +102,7 @@ function TeamStack() {
       {TEAM.map((d, i) => (
         <li key={d.slug} className="nz-stack-item" style={{ '--i': i } as CSSProperties}>
           <article className="nz-stack-card">
-            <div className="nz-stack-photo"><img src={d.img} alt="" loading="lazy" /></div>
+            <div className="nz-stack-photo"><img src={d.img} alt="" loading="lazy" style={{ '--gap': d.gap } as CSSProperties} /></div>
             <div className="nz-stack-body">
               <span className="nz-stack-num" dir="ltr">{String(i + 1).padStart(2, '0')} / {String(TEAM.length).padStart(2, '0')}</span>
               <span className="nz-stack-role">{t.team.roles[d.role]}</span>
@@ -120,12 +121,25 @@ function TeamStack() {
 
 export default function HomeClient() {
   const { t } = useI18n();
+  const heroRef = useRef<HTMLElement>(null);
+
+  // On phones the floating chat and social buttons stay hidden until 80% of the hero has been scrolled past (measured below the sticky header).
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    const io = new IntersectionObserver(([e]) => document.body.classList.toggle('nz-at-hero', e.intersectionRatio > 0.2), { threshold: [0, 0.2, 1], rootMargin: `-${Math.round(hero.getBoundingClientRect().top + window.scrollY)}px 0px 0px 0px` });
+    io.observe(hero);
+    return () => {
+      io.disconnect();
+      document.body.classList.remove('nz-at-hero');
+    };
+  }, []);
   const featured = servicesData.filter((s) => s.category !== 'medical').slice(0, 8);
 
   return (
     <div className="nz-home">
       {/* Hero: full-bleed photo with the copy over a tinted side */}
-      <section className="nz-hero nz-hero-full">
+      <section ref={heroRef} className="nz-hero nz-hero-full">
         <img className="nz-hero-bg" src="/images/slider/1.jpg" alt="" fetchPriority="high" />
         <div className="nz-hero-shade" aria-hidden="true" />
         <div className="nz-container nz-hero-inner">
@@ -137,7 +151,7 @@ export default function HomeClient() {
             <p className="nz-lead">{t.hero.lead}</p>
             <div className="nz-actions">
               <a href="#booking" className="nz-btn nz-btn-light nz-btn-lg">{t.hero.book}</a>
-              <button type="button" className="nz-btn nz-btn-outline-light nz-btn-lg" onClick={openChat}>{t.hero.chat}</button>
+              <Link href="/branches" className="nz-btn nz-btn-outline-light nz-btn-lg">{t.hero.branches}</Link>
             </div>
             <p className="nz-rating"><Stars /> {t.hero.rating}</p>
             <nav className="nz-hero-links" aria-label={t.hero.popular}>
@@ -150,36 +164,6 @@ export default function HomeClient() {
                 ))}
               </ul>
             </nav>
-          </div>
-          <div className="nz-status" aria-label={t.hero.openToday}>
-            <span className="nz-status-dot" aria-hidden="true" />
-            <div>
-              <strong>{t.hero.openToday}</strong>
-              <span className="nz-status-hours">{t.hero.hours}</span>
-              <span>{t.hero.near}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Practical info */}
-      <section className="nz-info" aria-label={t.info.find}>
-        <div className="nz-container nz-info-grid">
-          <div>
-            <span className="nz-info-k">{t.info.call}</span>
-            <a href="tel:+971562968753" dir="ltr">+971 56 296 8753</a>
-          </div>
-          <div>
-            <span className="nz-info-k">{t.info.hours}</span>
-            <span>{t.info.hoursValue}</span>
-          </div>
-          <div>
-            <span className="nz-info-k">{t.info.email}</span>
-            <a href="mailto:care@nooralzahra.com">care@nooralzahra.com</a>
-          </div>
-          <div>
-            <span className="nz-info-k">{t.info.find}</span>
-            <a href="https://maps.google.com/?q=Al+Ghubaiba+Metro+Station+Dubai" target="_blank" rel="noopener noreferrer">{t.info.findValue}</a>
           </div>
         </div>
       </section>
@@ -302,7 +286,7 @@ export default function HomeClient() {
             </Link>
           </div>
           <div className="nz-medical-foot">
-            <p>{t.medical.newLab}</p>
+            <p>{t.medical.hoursNote}</p>
             <a href="#booking" className="nz-btn nz-btn-light">{t.medical.book}</a>
           </div>
         </div>

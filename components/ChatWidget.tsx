@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useI18n } from './LanguageProvider';
-import Select from './ui/Select';
+import { useScrollLock } from '@/lib/useScrollLock';
 import ChatBookingPicker from './ChatBookingPicker';
-import { clinicsData } from '@/data/clinics';
+import ChatRequestForm, { BranchField, validEmail, validName, validPhone, type ChatRequest } from './ChatRequestForm';
 
 const CLINIC_PHONE = '+971562968753';
 const CLINIC_WHATSAPP = '971562968753';
@@ -17,19 +17,25 @@ import { CHAT_URL, ChatLink, type ChatFrame, type ChatFrom, type ChatMessage, ty
  * Staff answer from the console at /crm.
  * Server address: NEXT_PUBLIC_CHAT_URL (see lib/chat.ts).
  *
- * Stage 1: the visitor fills in their details (name, mobile, email, clinic, first message).
+ * Stage 1: the visitor gives their name, mobile, email (optional) and branch, and is connected to that branch.
  * Stage 2: live chat with the assistant and the clinic team.
+ * If nobody from the branch is online, or nobody answers within REPLY_WAIT_MS, the full form (ChatRequestForm)
+ * asks for the rest: email, treatment, date and time.
  */
 const VISITOR_URL = `${CHAT_URL}/api/chat/visitor`;
 const VISITOR_KEY = 'noor-visitor-id';
 const STARTED_KEY = 'noor-chat-started';
 const PROFILE_KEY = 'noor-chat-profile';
 
+/** How long a new chat waits for a reply from the team before the full form opens. */
+const REPLY_WAIT_MS = 2 * 60_000;
+const NO_PROFILE: ChatProfile = { name: '', phone: '', email: '', clinic: '' };
+
 type From = ChatFrom;
 type Message = ChatMessage;
 type Status = 'idle' | 'connecting' | 'open' | 'offline';
 type Profile = ChatProfile;
-type FormErrors = Partial<Record<'name' | 'phone' | 'email', string>>;
+type FormErrors = Partial<Record<'name' | 'phone' | 'email' | 'clinic', string>>;
 
 export function openChat() {
   window.dispatchEvent(new Event('noor:open-chat'));
@@ -63,10 +69,17 @@ export default function ChatWidget() {
   const [typing, setTyping] = useState<From | null>(null);
   const [text, setText] = useState('');
   const [unread, setUnread] = useState(0);
-  const [agents, setAgents] = useState(0);
+  // Staff online for this visitor's branch; null until the server has told us.
+  const [agents, setAgents] = useState<number | null>(null);
   const [adminReadAt, setAdminReadAt] = useState<string | null>(null);
   const [stage, setStage] = useState<'form' | 'chat'>('form');
-  const [form, setForm] = useState<Profile & { message: string }>({ name: '', phone: '', email: '', clinic: '', message: '' });
+  const [form, setForm] = useState<Profile>(NO_PROFILE);
+  // First form: short while the team is online, the full one when it isn't. Null until we know.
+  const [startMode, setStartMode] = useState<'short' | 'full' | null>(null);
+  const [profile, setProfile] = useState<Profile>(NO_PROFILE);
+  const [askAll, setAskAll] = useState(false); // the full form is open inside the chat
+  const [declined, setDeclined] = useState(false); // "Keep chatting"
+  const [requestState, setRequestState] = useState<'idle' | 'sending' | 'failed' | 'slot'>('idle');
   const [errors, setErrors] = useState<FormErrors>({});
   // Closed-chat card the visitor chose to move past with "Start a new chat".
   const [dismissedClosed, setDismissedClosed] = useState<string | null>(null);
@@ -89,6 +102,8 @@ export default function ChatWidget() {
   // Details submitted before the socket was open: sent as soon as it opens.
   const pendingProfile = useRef<object | null>(null);
   const submitted = useRef(false);
+  const touched = useRef(false); // the visitor started filling in a form: don't swap it under them
+  const touch = () => { touched.current = true; };
 
   useEffect(() => {
     openRef.current = open;
@@ -131,6 +146,7 @@ export default function ChatWidget() {
           setMessages(data.messages || []);
           setAdminReadAt(data.adminReadAt || null);
           if (hasProfile(data.profile)) {
+            setProfile({ ...NO_PROFILE, ...data.profile });
             setStage('chat');
             safeSet(PROFILE_KEY, '1');
             safeSet(STARTED_KEY, '1');
@@ -142,6 +158,7 @@ export default function ChatWidget() {
           break;
         case 'profile':
           if (hasProfile(data.profile)) {
+            setProfile({ ...NO_PROFILE, ...data.profile });
             setStage('chat');
             safeSet(PROFILE_KEY, '1');
             safeSet(STARTED_KEY, '1');
@@ -151,6 +168,13 @@ export default function ChatWidget() {
           const m: Message = data.message;
           setTyping(null);
           setMessages((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
+          if (m.kind === 'booking_request') {
+            setRequestState('idle');
+            setAskAll(false);
+            touched.current = false;
+          }
+          // Someone answered: put the form away, unless the visitor is already filling it in.
+          if (m.from === 'admin' && !touched.current) setAskAll(false);
           if (m.from !== 'visitor' && !openRef.current) setUnread((u) => u + 1);
           break;
         }
@@ -159,18 +183,27 @@ export default function ChatWidget() {
           if (typingTimer.current) clearTimeout(typingTimer.current);
           typingTimer.current = setTimeout(() => setTyping(null), 4000);
           break;
-        case 'presence':
-          setAgents(Number(data.agents) || 0);
+        case 'presence': {
+          const n = Number(data.agents) || 0;
+          setAgents(n);
+          setStartMode((mode) => (mode && touched.current ? mode : n > 0 ? 'short' : 'full'));
           break;
+        }
         case 'read':
           setAdminReadAt(data.at || null);
           break;
         case 'error':
           if (data.code === 'booking') setBookingError(true);
+          setRequestState((r) => (r === 'sending' ? (data.code === 'booking' ? 'slot' : 'failed') : r));
           break;
         case 'reset':
           // Staff deleted the conversation.
           submitted.current = false;
+          touched.current = false;
+          setProfile(NO_PROFILE);
+          setAskAll(false);
+          setDeclined(false);
+          setRequestState('idle');
           setMessages([]);
           setAdminReadAt(null);
           setStage('form');
@@ -246,10 +279,14 @@ export default function ChatWidget() {
     if (open && last && last.from !== 'visitor') send({ type: 'read' });
   }, [open, last, send]);
 
+  // Stay at the newest message, but leave the visitor where they are while they fill in the full form.
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, typing, open, stage]);
+    if (!el || stage === 'form') return;
+    const box = el.querySelector<HTMLElement>('.nz-chat-request');
+    if (!box) el.scrollTop = el.scrollHeight;
+    else if (!touched.current) el.scrollTop += box.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+  }, [messages, typing, open, stage, askAll]);
 
   const startChat = (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,14 +294,17 @@ export default function ChatWidget() {
     const phone = form.phone.trim();
     const email = form.email.trim();
     const next: FormErrors = {};
-    if (name.length < 2) next.name = t.chat.formNameError;
-    if (phone.replace(/[^\d]/g, '').length < 7) next.phone = t.chat.formPhoneError;
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = t.chat.formEmailError;
+    if (!validName(name)) next.name = t.chat.formNameError;
+    if (!validPhone(phone)) next.phone = t.chat.formPhoneError;
+    if (email && !validEmail(email)) next.email = t.chat.formEmailError;
+    if (!form.clinic) next.clinic = t.chat.reqBranchErr;
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    const frame = { type: 'profile', name, phone, email, clinic: form.clinic, message: form.message.trim(), page: pathname };
+    const frame = { type: 'profile', name, phone, email, clinic: form.clinic, page: pathname };
     submitted.current = true;
+    touched.current = false;
+    setProfile({ name, phone, email, clinic: form.clinic });
     if (!send(frame)) {
       pendingProfile.current = frame;
       retryRef.current = 0;
@@ -273,9 +313,18 @@ export default function ChatWidget() {
     safeSet(PROFILE_KEY, '1');
     safeSet(STARTED_KEY, '1');
     setStage('chat');
-    setForm((f) => ({ ...f, message: '' }));
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+
+  const sendRequest = (r: ChatRequest) => {
+    setRequestState(send({ type: 'request', ...r, page: pathname }) ? 'sending' : 'failed');
+  };
+  // The answer normally takes a second or two. Don't leave the button stuck if the connection drops.
+  useEffect(() => {
+    if (requestState !== 'sending') return;
+    const id = setTimeout(() => setRequestState('failed'), 20_000);
+    return () => clearTimeout(id);
+  }, [requestState]);
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -302,13 +351,16 @@ export default function ChatWidget() {
 
   const field = (k: keyof typeof form) => ({
     value: form[k],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value })),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      touch();
+      setForm((f) => ({ ...f, [k]: e.target.value }));
+    },
   });
 
   const chips = last && last.from === 'bot' && last.quickReplies?.length ? last.quickReplies : null;
   const statusText =
     status === 'offline' ? t.chat.statusOffline
-      : status === 'open' ? (agents > 0 ? t.chat.statusTeamOnline : t.chat.statusOnline)
+      : status === 'open' ? (agents ? t.chat.statusTeamOnline : t.chat.statusOnline)
         : status === 'idle' ? t.chat.statusOnline
           : t.chat.statusConnecting;
   const who = (f: From) => (f === 'bot' ? t.chat.bot : f === 'admin' ? t.chat.team : t.chat.you);
@@ -327,10 +379,32 @@ export default function ChatWidget() {
     send({ type: 'booking', ...b });
   };
   const lastVisitorIdx = messages.map((m) => m.from).lastIndexOf('visitor');
-  const clinicOptions = clinicsData.filter((c) => c.area.en);
+
+  // Nobody from the branch online, or no reply in time: ask for the remaining details.
+  const current = messages.slice(messages.map((m) => m.kind).lastIndexOf('closed') + 1); // since the chat was last closed
+  const answered = current.some((m) => m.from === 'admin' || m.kind === 'booking_request');
+  const waiting =
+    open && stage === 'chat' && status === 'open' && agents !== null && !answered && !askAll && !declined && !bookingOpen && !closedCard && typing !== 'admin' &&
+    // After a closed chat, wait until the visitor writes again.
+    (current.length === messages.length || current.some((m) => m.from === 'visitor'));
+  useScrollLock(open, '.nz-chat'); // only the chat itself scrolls while it is open
+
+  const nobody = agents === 0;
+  // The wait counts from when it began, also if the visitor closes the chat or the connection drops for a moment.
+  const waitSince = useRef<number | null>(null);
+  useEffect(() => {
+    if (answered || askAll) waitSince.current = null;
+  }, [answered, askAll]);
+  useEffect(() => {
+    if (!waiting) return;
+    waitSince.current ??= Date.now();
+    const left = Math.max(5000, REPLY_WAIT_MS - (Date.now() - waitSince.current));
+    const id = setTimeout(() => setAskAll(true), nobody ? 1500 : left);
+    return () => clearTimeout(id);
+  }, [waiting, nobody]);
 
   return (
-    <div className="nz-chat">
+    <div className="nz-chat" data-lenis-prevent>
       <div
         className={`nz-chat-panel${open ? ' is-open' : ''}`}
         role="dialog"
@@ -342,15 +416,28 @@ export default function ChatWidget() {
           <img src="/images/icon.webp" alt="" width={36} height={36} />
           <div>
             <p id="nz-chat-title" className="nz-chat-title">{t.chat.title}</p>
-            <p className={`nz-chat-status is-${status}${agents > 0 && status === 'open' ? ' has-agents' : ''}`}>{statusText}</p>
+            <p className={`nz-chat-status is-${status}${agents && status === 'open' ? ' has-agents' : ''}`}>{statusText}</p>
           </div>
           <button type="button" className="nz-chat-x" onClick={() => setOpen(false)} aria-label={t.chat.close}>
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4 4 14" stroke="currentColor" strokeWidth="2" /></svg>
           </button>
         </div>
 
-        <div className="nz-chat-body" ref={listRef} aria-live="polite">
-          {stage === 'form' ? (
+        <div className="nz-chat-body" ref={listRef} aria-live="polite" onWheel={touch} onTouchMove={touch}>
+          {stage === 'form' && startMode === null && status !== 'offline' ? (
+            <div className="nz-msg is-typing" aria-label={t.chat.statusConnecting}><span /><span /><span /></div>
+          ) : stage === 'form' && startMode === 'full' ? (
+            <ChatRequestForm
+              lang={lang}
+              t={t}
+              title={t.chat.reqOffTitle}
+              body={t.chat.reqOffBody}
+              initial={NO_PROFILE}
+              state={requestState}
+              onSubmit={sendRequest}
+              onTouch={touch}
+            />
+          ) : stage === 'form' ? (
             <form className="nz-chat-profile nz-chat-start" onSubmit={startChat} noValidate>
               <p className="nz-chat-profile-title">{t.chat.formTitle}</p>
               <p>{t.chat.formBody}</p>
@@ -369,22 +456,16 @@ export default function ChatWidget() {
                 <input {...field('email')} type="email" autoComplete="email" dir="ltr" aria-invalid={!!errors.email} maxLength={120} />
                 {errors.email && <em className="nz-chat-error">{errors.email}</em>}
               </label>
-              <div className="nz-chat-field">
-                <span id="nz-chat-clinic-label">{t.chat.formClinic}</span>
-                <Select
-                  value={form.clinic}
-                  onChange={(v) => setForm((f) => ({ ...f, clinic: v }))}
-                  aria-labelledby="nz-chat-clinic-label"
-                  options={[
-                    { value: '', label: t.chat.formAnyClinic },
-                    ...clinicOptions.map((c) => ({ value: c.area.en, label: c.area[lang] || c.area.en })),
-                  ]}
-                />
-              </div>
-              <label>
-                <span>{t.chat.formMessage}</span>
-                <textarea {...field('message')} rows={2} dir="auto" maxLength={2000} />
-              </label>
+              <BranchField
+                lang={lang}
+                t={t}
+                value={form.clinic}
+                onChange={(v) => {
+                  touch();
+                  setForm((f) => ({ ...f, clinic: v }));
+                }}
+                error={errors.clinic}
+              />
               <button type="submit" className="nz-btn nz-btn-primary nz-btn-block" disabled={status === 'offline'}>{t.chat.formStart}</button>
               <p className="nz-chat-privacy">{t.chat.formPrivacy}</p>
             </form>
@@ -442,7 +523,29 @@ export default function ChatWidget() {
                 </div>
               )}
 
-              {chips && status === 'open' && (
+              {askAll && (
+                <ChatRequestForm
+                  lang={lang}
+                  t={t}
+                  title={nobody ? t.chat.reqOffTitle : t.chat.reqWaitTitle}
+                  body={nobody ? t.chat.reqOffBody : t.chat.reqWaitBody}
+                  initial={profile}
+                  state={requestState}
+                  onSubmit={sendRequest}
+                  onTouch={touch}
+                  onKeepChatting={() => {
+                    touched.current = false;
+                    setAskAll(false);
+                    setDeclined(true);
+                  }}
+                />
+              )}
+
+              {waiting && !nobody && (
+                <p className="nz-chat-wait" role="status"><i aria-hidden="true" />{t.chat.waitNote}</p>
+              )}
+
+              {chips && !askAll && status === 'open' && (
                 <div className="nz-chat-chips">
                   {chips.map((c) => (
                     <button key={c.id} type="button" onClick={() => quickReply(c.id)}>{c.label}</button>

@@ -2,7 +2,8 @@
 // Vercel, where every request may run on a different machine.
 //
 // Collections
-//   admins         { _id: username, name, role: 'owner' | 'agent', passwordHash, createdAt, lastLoginAt }
+//   admins         { _id: email they sign in with, name, role: 'owner' | 'agent', job, branch, mustChange, passwordHash, createdAt, lastLoginAt }
+//                 branch = English area name of a clinic in data/clinics.ts, as in a chat's profile.clinic ('' = all branches); mustChange = still on a password someone else chose
 //   sessions       { _id: sha256(token), username, exp }                 (TTL removes expired ones)
 //   conversations  { _id: visitorId, profile, lang, page, status, unread, notes, last, lastSeen, ... }
 //   messages       { _id: messageId, conversationId, from, text, at, by?, page?, quickReplies? }
@@ -124,6 +125,16 @@ export async function deleteConversation(id) {
   await Promise.all([col.conversations.deleteOne({ _id: id }), col.messages.deleteMany({ conversationId: id })]);
 }
 
+/** Adds chats and messages that aren't there yet (restoring a backup). */
+export async function importChats(conversations, messages) {
+  const add = async (c, docs) => {
+    if (!docs.length) return 0;
+    const r = await c.bulkWrite(docs.map(({ id, ...rest }) => ({ updateOne: { filter: { _id: id }, update: { $setOnInsert: rest }, upsert: true } })), { ordered: false });
+    return r.upsertedCount;
+  };
+  return { conversations: await add(col.conversations, conversations), messages: await add(col.messages, messages) };
+}
+
 // ---------------------------------------------------------------- messages
 export async function addMessage(conversationId, m) {
   const { id, ...rest } = m;
@@ -161,15 +172,16 @@ export async function eventsFor(to, sinceMs) {
 }
 
 // ---------------------------------------------------------------- staff presence
-export async function touchStaff(username, name) {
-  await col.presence.updateOne({ _id: username }, { $set: { name: name || username, at: new Date() } }, { upsert: true });
+/** `branch`: the clinic this person answers for, '' = every clinic. */
+export async function touchStaff(username, name, branch = '') {
+  await col.presence.updateOne({ _id: username }, { $set: { name: name || username, branch, at: new Date() } }, { upsert: true });
 }
 export async function dropStaff(username) {
   await col.presence.deleteOne({ _id: username });
 }
 export async function onlineStaff(ms) {
   const docs = await col.presence.find({ at: { $gt: new Date(Date.now() - ms) } }).sort({ _id: 1 }).toArray();
-  return docs.map((d) => ({ username: d._id, name: d.name }));
+  return docs.map((d) => ({ username: d._id, name: d.name, branch: d.branch || '' }));
 }
 
 // ---------------------------------------------------------------- settings
@@ -191,21 +203,30 @@ export async function saveSettings(next) {
 }
 
 // ---------------------------------------------------------------- sign-in attempts
+/** Wrong sign-ins from one address before it has to wait 15 minutes. */
+export const LOGIN_TRIES = 6;
 export async function loginBlocked(ip) {
   const f = await col.failures.findOne({ _id: ip });
-  return !!f && f.count >= 5 && f.until > new Date();
+  return !!f && f.count >= LOGIN_TRIES && f.until > new Date();
 }
-export async function loginFailed(ip) {
-  await col.failures.updateOne(
+/** Counts a wrong sign-in and returns how many there have been. */
+export async function loginFailed(ip, username) {
+  const f = await col.failures.findOneAndUpdate(
     { _id: ip },
     [{
       $set: {
         count: { $cond: [{ $gt: ['$until', '$$NOW'] }, { $add: [{ $ifNull: ['$count', 0] }, 1] }, 1] },
         until: new Date(Date.now() + 15 * 60_000),
+        username: { $literal: username },
       },
     }],
-    { upsert: true },
+    { upsert: true, returnDocument: 'after' },
   );
+  return f?.count || 1;
+}
+/** After a password reset: the person can try again straight away. */
+export async function unblockLogin(username) {
+  await col.failures.deleteMany({ username });
 }
 export async function loginOk(ip) {
   await col.failures.deleteOne({ _id: ip });
@@ -225,7 +246,7 @@ async function checkPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-const publicAdmin = (a) => a && { username: a._id, name: a.name || a._id, role: a.role, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || null };
+const publicAdmin = (a) => a && { username: a._id, name: a.name || a._id, role: a.role, job: a.job || '', branch: a.branch || '', mustChange: !!a.mustChange, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || null };
 
 /** Create the first owner account from the environment when there are no staff accounts yet. */
 export async function seedOwner(username, password) {
@@ -246,7 +267,7 @@ export async function verifyLogin(username, password) {
   if (!a) dummyHash ??= hashPassword(crypto.randomBytes(12).toString('hex'));
   const ok = await checkPassword(password, a ? a.passwordHash : await dummyHash);
   if (!a || !ok) return null;
-  await col.admins.updateOne({ _id: username }, { $set: { lastLoginAt: new Date().toISOString() } });
+  await col.admins.updateOne({ _id: a._id }, { $set: { lastLoginAt: new Date().toISOString() } });
   return publicAdmin(a);
 }
 
@@ -256,17 +277,20 @@ export async function getAdmin(username) {
 export async function listAdmins() {
   return (await col.admins.find().sort({ createdAt: 1 }).toArray()).map(publicAdmin);
 }
-export async function createAdmin({ username, name, role, password }) {
-  if (await col.admins.findOne({ _id: username })) throw new Error('That username is already taken.');
-  await col.admins.insertOne({ _id: username, name: name || username, role, passwordHash: await hashPassword(password), createdAt: new Date().toISOString() });
+export async function createAdmin({ username, name, role, job = '', password, branch = '', mustChange = false }) {
+  if (await col.admins.findOne({ _id: username })) throw new Error('That email address already has an account.');
+  await col.admins.insertOne({ _id: username, name: name || username, role, job, branch, mustChange, passwordHash: await hashPassword(password), createdAt: new Date().toISOString() });
   return getAdmin(username);
 }
-export async function updateAdmin(username, { name, role, password }) {
+export async function updateAdmin(username, { name, job, role, password, branch, mustChange }) {
   const $set = {};
   if (name !== undefined) $set.name = name;
+  if (job !== undefined) $set.job = job;
   if (role !== undefined) $set.role = role;
+  if (branch !== undefined) $set.branch = branch;
+  if (mustChange !== undefined) $set.mustChange = mustChange;
   if (password !== undefined) $set.passwordHash = await hashPassword(password);
-  await col.admins.updateOne({ _id: username }, { $set });
+  if (Object.keys($set).length) await col.admins.updateOne({ _id: username }, { $set });
   return getAdmin(username);
 }
 export async function deleteAdmin(username) {
@@ -287,7 +311,7 @@ export async function checkOwnPassword(username, password) {
 
 // ---------------------------------------------------------------- sessions
 const tokenId = (token) => crypto.createHash('sha256').update(token).digest('hex');
-const sessionCache = new Map(); // tokenId -> { username, name, role, exp, checked }  (this machine only)
+const sessionCache = new Map(); // tokenId -> { username, name, role, branch, mustChange, exp, checked }  (this machine only)
 
 export async function createSession(username, ms) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -301,7 +325,8 @@ export async function getSession(token) {
   if (!token || typeof token !== 'string') return null;
   const id = tokenId(token);
   const hit = sessionCache.get(id);
-  if (hit && hit.checked > Date.now() - 30_000) return hit.exp > Date.now() ? hit : null;
+  // Not cached while a password change is due, so the account unlocks on every machine as soon as it is done.
+  if (hit && !hit.mustChange && hit.checked > Date.now() - 30_000) return hit.exp > Date.now() ? hit : null;
   const s = await col.sessions.findOne({ _id: id });
   if (!s || s.exp.getTime() < Date.now()) {
     sessionCache.delete(id);
@@ -309,7 +334,7 @@ export async function getSession(token) {
   }
   const admin = await getAdmin(s.username);
   if (!admin) return null;
-  const entry = { username: s.username, name: admin.name, role: admin.role, exp: s.exp.getTime(), checked: Date.now() };
+  const entry = { username: s.username, name: admin.name, role: admin.role, job: admin.job, branch: admin.branch, mustChange: admin.mustChange, exp: s.exp.getTime(), checked: Date.now() };
   if (sessionCache.size > 500) sessionCache.clear();
   sessionCache.set(id, entry);
   return entry;
@@ -319,6 +344,12 @@ export async function deleteSession(token) {
   const id = tokenId(token);
   sessionCache.delete(id);
   await col.sessions.deleteOne({ _id: id });
+}
+
+/** Signs an account out everywhere, except for the session of `keepToken`. */
+export async function endSessionsOf(username, keepToken = '') {
+  forgetSessionsOf(username);
+  await col.sessions.deleteMany({ username, ...(keepToken ? { _id: { $ne: tokenId(keepToken) } } : {}) });
 }
 
 export function forgetSessionsOf(username) {

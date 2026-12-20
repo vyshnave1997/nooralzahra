@@ -1,0 +1,32 @@
+{
+  "id": "/crm",
+  "name": "Noor Alzahra CRM",
+  "short_name": "Noor CRM",
+  "description": "Chats, customers and appointments of Noor Alzahra Clinic, for staff.",
+  "start_url": "/crm",
+  "scope": "/crm",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F3A40",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/crm-icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/crm-icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/crm-icons/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

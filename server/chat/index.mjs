@@ -21,9 +21,11 @@ const ORIGINS = (process.env.ALLOWED_ORIGINS || '')
 const SESSION_MS = (Number(process.env.SESSION_HOURS) || 12) * 3600_000;
 const MAX_TEXT = 2000;
 // Staff accounts allowed besides the main admin (the first owner).
-const MAX_STAFF = Math.max(0, Number(process.env.MAX_STAFF) || 3);
+const MAX_STAFF = Math.max(0, Number(process.env.MAX_STAFF) || 10);
 // A visitor or staff member counts as online if their browser checked in this recently.
 const ONLINE_MS = 30_000;
+// Staff get a little longer, so one slow check doesn't send visitors to the "team is offline" form.
+const STAFF_ONLINE_MS = 45_000;
 // The assistant "types" for this long before answering.
 const BOT_DELAY_MS = 800;
 
@@ -34,7 +36,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clean = (v, max) =>
   typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max) : '';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME_RE = /^[a-z0-9._-]{3,32}$/i;
+const WEAK_RE = /^(password\d*|12345678\d*)$/i; // the default staff password and its neighbours
+/** Job title id from the staff form (JOBS in components/chat-admin/shared.ts). A label only: access follows the role. */
+const cleanJob = (v) => clean(v, 30).replace(/[^a-z-]/g, '');
+const cleanBranch = (v) => clean(v, 80);
+
+// ---- branches: staff with a branch work only with that clinic's chats and contacts ----
+/** The branch an account is limited to. Owners, and staff without a branch, see everything (''). */
+const branchOf = (a) => (a.role === 'owner' ? '' : a.branch || '');
+/**
+ * Chats store the area name, website bookings "Name (area)". Records without a branch are for the owner,
+ * who assigns them to a branch or a person.
+ */
+const inBranch = (branch, clinic) => !branch || !!clinic?.includes(branch);
+const seesConv = (me, c) => inBranch(branchOf(me), c.profile?.clinic) || c.assignedTo === me.username;
+/** Colleagues someone can see: their own branch, plus the people who cover every branch. */
+const sameTeam = (me, s) => !branchOf(me) || !branchOf(s) || s.branch === me.branch;
+const seesContact = (me, c) => inBranch(branchOf(me), c.clinic) || c.owner === me.username;
+
+/** Drops the news that isn't for this staff member's branch. */
+async function visibleEvents(me, events) {
+  if (!branchOf(me)) return events;
+  const ids = new Set(events.map((e) => e.frame.visitorId).filter(Boolean));
+  const convs = new Map(await Promise.all([...ids].map(async (id) => [id, await store.getConversation(id)])));
+  return events.flatMap((e) => {
+    const f = e.frame;
+    if (f.type === 'conversation') {
+      return [seesConv(me, f.conversation) ? e : { ...e, frame: { type: 'removed', visitorId: f.conversation.id } }];
+    }
+    if (f.type === 'contact') return [seesContact(me, f.contact) ? e : { ...e, frame: { type: 'contact_removed', id: f.contact.id } }];
+    if (f.visitorId && f.type !== 'removed') return convs.get(f.visitorId) && seesConv(me, convs.get(f.visitorId)) ? [e] : [];
+    return [e];
+  });
+}
+const publicUser = (a) => ({ username: a.username, name: a.name, role: a.role, job: a.job || '', branch: a.branch || '', mustChange: !!a.mustChange });
 
 function cleanProfile(p, prev = {}) {
   const out = { name: '', phone: '', email: '', clinic: '', ...prev };
@@ -190,7 +225,7 @@ function botSay(out, c, text, quickReplies, extra = {}) {
 /** Answer a topic. "book" comes with a date/time picker in the widget (kind: 'booking'). */
 function botAnswer(out, c, id) {
   const text = bot.quickAnswer(c.lang, id);
-  if (text) botSay(out, c, text, null, id === 'book' ? { kind: 'booking' } : {});
+  if (text) botSay(out, c, text, bot.followUps(c.lang, id), id === 'book' ? { kind: 'booking' } : {});
   return !!text;
 }
 
@@ -267,7 +302,9 @@ async function visitorPoll(out, v, since) {
       else await patch(out, c, { lastSeen: now() });
     }
   }
-  frames.push({ type: 'presence', agents: (await store.onlineStaff(ONLINE_MS)).length });
+  // Who can answer this visitor right now: staff of their clinic, or of every clinic.
+  const staff = await store.onlineStaff(STAFF_ONLINE_MS);
+  frames.push({ type: 'presence', agents: c ? staff.filter((s) => inBranch(s.branch, c.profile?.clinic)).length : staff.length });
   return { cursor, events, frames };
 }
 
@@ -291,11 +328,12 @@ async function handleVisitor(out, v, f) {
       const first = !c.profile.name && !c.profile.phone;
       const set = { profile: cleanProfile(f, c.profile) };
       if (f.page) set.page = clean(f.page, 200);
-      await patch(out, c, set);
+      const opening = clean(f.message, MAX_TEXT);
+      // A chat that starts without a message still counts as unread, so the team sees someone is waiting.
+      await patch(out, c, set, first && !opening ? { unread: 1 } : null);
       out.toVisitor(c.id, { type: 'profile', profile: c.profile });
       await crmUpdate(out, 'Chat contact', crm.fromChat(c));
       // First stage done: start the conversation.
-      const opening = clean(f.message, MAX_TEXT);
       if (opening) {
         await addMessage(out, c, 'visitor', opening, { page: c.page });
         if (await botActive(c)) {
@@ -352,6 +390,27 @@ async function handleVisitor(out, v, f) {
       await crmUpdate(out, 'Chat booking', crm.bookingFromChat(c, b));
       return;
     }
+    // The form shown while nobody answers (team offline, or no reply within seconds): every detail plus the wished appointment, in one go.
+    case 'request': {
+      if (rateLimited(v.id)) return out.reply({ type: 'error', code: 'rate' });
+      const b = cleanBooking(f);
+      const p = cleanProfile(f);
+      if (!b) return out.reply({ type: 'error', code: 'booking' });
+      if (p.name.length < 2 || p.phone.replace(/\D/g, '').length < 7) return out.reply({ type: 'error', code: 'request' });
+      const message = clean(f.message, MAX_TEXT);
+      const details = { ...p, message };
+      const c = await ensureConv(v);
+      await patch(out, c, {
+        profile: p,
+        ...(f.page ? { page: clean(f.page, 200) } : {}),
+        booking: { ...b, status: 'requested', requestedAt: now() },
+      });
+      out.toVisitor(c.id, { type: 'profile', profile: c.profile });
+      await addMessage(out, c, 'visitor', bot.requestSummary(c.lang, b, details), { page: c.page, kind: 'booking_request', booking: b, details });
+      botSay(out, c, bot.bookingDone(c.lang, b.date, b.time, b.service));
+      await crmUpdate(out, 'Chat request', crm.bookingFromChat(c, { ...b, message }));
+      return;
+    }
     case 'typing':
       if (existing) out.toAdmins({ type: 'typing', visitorId: existing.id });
       return;
@@ -378,20 +437,20 @@ async function handleVisitor(out, v, f) {
 /** What the console gets when it checks in. The first check (no `since`) gets everything. */
 async function adminPoll(out, me, since) {
   const cursor = Date.now();
-  await store.touchStaff(me.username, me.name);
-  const staff = await store.onlineStaff(ONLINE_MS);
+  await store.touchStaff(me.username, me.name, branchOf(me));
+  const staff = (await store.onlineStaff(STAFF_ONLINE_MS)).filter((s) => sameTeam(me, s));
   const frames = [];
   let events = [];
   if (!since) {
     frames.push({
       type: 'init',
-      user: { username: me.username, name: me.name, role: me.role },
+      user: publicUser(me),
       settings: await store.getSettings(),
-      conversations: (await store.listConversations()).map(summary),
+      conversations: (await store.listConversations()).filter((c) => seesConv(me, c)).map(summary),
       staff,
     });
   } else {
-    events = await store.eventsFor('admins', since);
+    events = await visibleEvents(me, await store.eventsFor('admins', since));
     frames.push({ type: 'agents', count: staff.length, staff });
     frames.push({ type: 'online', ids: await store.onlineVisitorIds(ONLINE_MS) });
   }
@@ -428,11 +487,11 @@ async function cancelInChat(out, c, reason, offerNew, by, fallback = null) {
 async function handleAdmin(out, me, f) {
   const by = me.name || me.username;
   if (f.type === 'settings') {
-    const settings = typeof f.autoReply === 'boolean' ? await store.saveSettings({ autoReply: f.autoReply }) : await store.getSettings();
+    const settings = typeof f.autoReply === 'boolean' && me.role === 'owner' ? await store.saveSettings({ autoReply: f.autoReply }) : await store.getSettings();
     return out.toAdmins({ type: 'settings', settings });
   }
   const c = typeof f.visitorId === 'string' ? await store.getConversation(f.visitorId) : null;
-  if (!c) return out.reply({ type: 'error', code: 'not_found', visitorId: f.visitorId });
+  if (!c || !seesConv(me, c)) return out.reply({ type: 'error', code: 'not_found', visitorId: f.visitorId });
 
   switch (f.type) {
     case 'open':
@@ -448,7 +507,9 @@ async function handleAdmin(out, me, f) {
       const set = reopenSet(out, c);
       if (!c.assignedTo) set.assignedTo = me.username;
       await patch(out, c, set);
-      await addMessage(out, c, 'admin', text, { by });
+      // `original`: what the staff member typed before it was translated.
+      const original = clean(f.original, MAX_TEXT);
+      await addMessage(out, c, 'admin', text, { by, ...(original && original !== text ? { original } : {}) });
       await markRead(out, c);
       return;
     }
@@ -463,7 +524,7 @@ async function handleAdmin(out, me, f) {
       if (f.status === 'closed') await addMessage(out, c, 'bot', bot.closedNotice(c.lang), { kind: 'closed' });
       return;
     case 'assign':
-      await patch(out, c, { assignedTo: typeof f.username === 'string' && f.username ? clean(f.username, 32) : null });
+      await patch(out, c, { assignedTo: typeof f.username === 'string' && f.username ? clean(f.username, 64) : null });
       return;
     case 'confirm_booking': {
       const b = cleanBooking(f); // same rules as the visitor picker
@@ -489,9 +550,10 @@ async function handleAdmin(out, me, f) {
     case 'profile':
       await patch(out, c, { profile: cleanProfile(f.profile, c.profile) });
       out.toVisitor(c.id, { type: 'profile', profile: c.profile });
-      await crmUpdate(out, 'Chat contact', crm.fromChat(c));
+      await crmUpdate(out, 'Chat contact', crm.fromChat(c, { corrected: true }));
       return;
     case 'delete':
+      if (me.role !== 'owner') return;
       await store.deleteConversation(c.id);
       out.toVisitor(c.id, { type: 'reset' });
       out.toAdmins({ type: 'removed', visitorId: c.id });
@@ -505,15 +567,92 @@ async function handleAdmin(out, me, f) {
 const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-async function readBody(request) {
+async function readBody(request, max = 20_000) {
   const text = await request.text().catch(() => '');
-  if (text.length > 20_000) return {};
+  if (text.length > max) return {};
   try {
     const v = JSON.parse(text || '{}');
     return v && typeof v === 'object' ? v : {};
   } catch {
     return {};
   }
+}
+
+const LANG_RE = /^[a-z]{2}$/;
+/** Google Cloud Translation. 501 without a key: the console then uses the browser's own translator. */
+async function translateText(text, from, to) {
+  const key = process.env.GOOGLE_TRANSLATE_API_KEY;
+  if (!key) return json(501, { error: 'Google Translate is not connected.' });
+  if (!text || !LANG_RE.test(to || '')) return json(400, { error: 'Nothing to translate.' });
+  try {
+    const res = await fetch('https://translation.googleapis.com/language/translate/v2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-goog-api-key': key },
+      body: JSON.stringify({ q: text, target: to, format: 'text', ...(LANG_RE.test(from || '') ? { source: from } : {}) }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const text2 = (await res.json().catch(() => ({})))?.data?.translations?.[0]?.translatedText;
+    if (res.ok && text2) return json(200, { text: text2 });
+    console.error('[chat] Google Translate answered', res.status);
+  } catch (e) {
+    console.error('[chat] Google Translate failed:', e.message);
+  }
+  return json(502, { error: 'The translation didn’t work. Try again in a moment.' });
+}
+
+const ID_RE = /^[\w-]{6,64}$/;
+const isoOr = (v, other) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : other);
+/** A booking from a backup: unlike cleanBooking, the date may be in the past. */
+const oldBooking = (b) => (b && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && /^\d{2}:\d{2}$/.test(b.time || '') ? { date: b.date, time: b.time, service: clean(b.service, 80) } : null);
+
+/** Adds what is missing from a backup. Chats, messages and customers that are already here are never changed. */
+async function importBackup({ conversations, contacts }) {
+  const KINDS = ['closed', 'booking', 'booking_request', 'booking_confirmed', 'booking_cancelled'];
+  const convs = [];
+  const messages = [];
+  for (const c of Array.isArray(conversations) ? conversations : []) {
+    if (!c || !ID_RE.test(c.id || '')) continue;
+    const at = isoOr(c.createdAt, now());
+    const b = oldBooking(c.booking);
+    const list = (Array.isArray(c.messages) ? c.messages : []).filter((m) => m && ID_RE.test(m.id || '') && ['visitor', 'bot', 'admin'].includes(m.from));
+    convs.push({
+      id: c.id,
+      profile: cleanProfile(c.profile),
+      lang: bot.LANGS.includes(c.lang) ? c.lang : 'en',
+      page: typeof c.page === 'string' && c.page.startsWith('/') ? clean(c.page, 200) : '',
+      userAgent: clean(c.userAgent, 300),
+      createdAt: at,
+      updatedAt: isoOr(c.updatedAt, at),
+      lastSeen: isoOr(c.lastSeen, at),
+      status: c.status === 'closed' ? 'closed' : 'open',
+      unread: 0,
+      adminReadAt: isoOr(c.adminReadAt, null),
+      visitorReadAt: isoOr(c.visitorReadAt, null),
+      notes: clean(c.notes, 4000),
+      assignedTo: clean(c.assignedTo, 64) || null,
+      hasAdminReply: !!c.hasAdminReply,
+      ackSent: !!c.ackSent,
+      messageCount: list.length,
+      last: c.last ? { from: clean(c.last.from, 10), text: clean(c.last.text, 160), at: isoOr(c.last.at, at) } : null,
+      ...(b ? { booking: { ...b, status: ['requested', 'confirmed', 'cancelled'].includes(c.booking.status) ? c.booking.status : 'requested' } } : {}),
+    });
+    for (const m of list) {
+      const mb = oldBooking(m.booking);
+      messages.push({
+        id: m.id,
+        conversationId: c.id,
+        from: m.from,
+        text: clean(m.text, MAX_TEXT),
+        at: isoOr(m.at, at),
+        ...(m.by ? { by: clean(m.by, 60) } : {}),
+        ...(m.original ? { original: clean(m.original, MAX_TEXT) } : {}),
+        ...(KINDS.includes(m.kind) ? { kind: m.kind } : {}),
+        ...(mb ? { booking: mb } : {}),
+        ...(m.details ? { details: { ...cleanProfile(m.details), message: clean(m.details.message, MAX_TEXT) } } : {}),
+      });
+    }
+  }
+  return { ...(await store.importChats(convs, messages)), contacts: await crm.importAll(Array.isArray(contacts) ? contacts : []) };
 }
 
 const bearer = (request) => (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -527,7 +666,7 @@ async function route(request, out) {
   const method = request.method;
 
   if (p === '/api/chat/health') {
-    return json(200, { ok: true, staffOnline: (await store.onlineStaff(ONLINE_MS)).length });
+    return json(200, { ok: true, staffOnline: (await store.onlineStaff(STAFF_ONLINE_MS)).length });
   }
 
   // ---------- website widget ----------
@@ -542,18 +681,18 @@ async function route(request, out) {
 
   if (p === '/api/admin/login' && method === 'POST') {
     const ip = clientIp(request);
-    if (await store.loginBlocked(ip)) return json(429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (await store.loginBlocked(ip)) return json(429, { error: 'Too many wrong tries. Wait 15 minutes, or contact the admin.', contactAdmin: true });
     const body = await readBody(request);
-    const username = clean(body.username, 32);
+    const username = clean(body.username, 64).toLowerCase();
     const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
     const admin = username && password ? await store.verifyLogin(username, password) : null;
     if (!admin) {
-      await store.loginFailed(ip);
-      return json(401, { error: 'Wrong username or password.' });
+      const tries = await store.loginFailed(ip, username);
+      return json(401, { error: 'Wrong email or password.', contactAdmin: tries >= store.LOGIN_TRIES });
     }
     await store.loginOk(ip);
     const token = await store.createSession(admin.username, SESSION_MS);
-    return json(200, { token, user: { username: admin.username, name: admin.name, role: admin.role }, expiresIn: SESSION_MS });
+    return json(200, { token, user: publicUser(admin), expiresIn: SESSION_MS });
   }
 
   // Everything below needs a signed-in staff member.
@@ -563,6 +702,27 @@ async function route(request, out) {
   if (!me) return json(401, { error: 'Not signed in.' });
   const isOwner = me.role === 'owner';
   const by = me.name || me.username;
+
+  if (p === '/api/admin/me' && method === 'GET') {
+    return json(200, { user: publicUser(me) });
+  }
+
+  if (p === '/api/admin/logout' && method === 'POST') {
+    await store.deleteSession(token);
+    await store.dropStaff(me.username);
+    return json(200, { ok: true });
+  }
+
+  if (p === '/api/admin/password' && method === 'POST') {
+    const body = await readBody(request);
+    const next = String(body.next || '');
+    if (next.length < 8) return json(400, { error: 'Use at least 8 characters for the new password.' });
+    if (WEAK_RE.test(next)) return json(400, { error: 'That password is too easy to guess. Choose another one.' });
+    if (await store.checkOwnPassword(me.username, next)) return json(400, { error: 'Choose a password that is different from the current one.' });
+    await store.updateAdmin(me.username, { password: next, mustChange: false });
+    await store.endSessionsOf(me.username, token);
+    return json(200, { ok: true });
+  }
 
   // ---------- live console ----------
   if (p === '/api/admin/live' && method === 'GET') {
@@ -574,45 +734,25 @@ async function route(request, out) {
     return json(200, { frames: out.replies });
   }
 
-  if (p === '/api/admin/me' && method === 'GET') {
-    return json(200, { user: { username: me.username, name: me.name, role: me.role } });
-  }
-
-  if (p === '/api/admin/logout' && method === 'POST') {
-    await store.deleteSession(token);
-    await store.dropStaff(me.username);
-    return json(200, { ok: true });
-  }
-
-  if (p === '/api/admin/password' && method === 'POST') {
-    const body = await readBody(request);
-    if (!(await store.checkOwnPassword(me.username, String(body.current || '')))) {
-      return json(400, { error: 'Your current password is not correct.' });
-    }
-    const next = String(body.next || '');
-    if (next.length < 8) return json(400, { error: 'Use at least 8 characters for the new password.' });
-    await store.updateAdmin(me.username, { password: next });
-    return json(200, { ok: true });
-  }
-
   if (p === '/api/admin/admins' && method === 'GET') {
-    return json(200, { admins: await store.listAdmins(), maxStaff: MAX_STAFF });
+    return json(200, { admins: (await store.listAdmins()).filter((s) => sameTeam(me, s)), maxStaff: MAX_STAFF });
   }
 
   if (p === '/api/admin/admins' && method === 'POST') {
-    if (!isOwner) return json(403, { error: 'Only owners can add staff accounts.' });
+    if (!isOwner) return json(403, { error: 'Only the admin can add staff accounts.' });
     const body = await readBody(request);
-    const username = clean(body.username, 32).toLowerCase();
+    const username = clean(body.username, 64).toLowerCase();
     const name = clean(body.name, 60);
     const role = body.role === 'owner' ? 'owner' : 'agent';
+    const branch = cleanBranch(body.branch);
     const password = String(body.password || '');
-    if (!USERNAME_RE.test(username)) return json(400, { error: 'Username: 3 to 32 letters, numbers, dots, dashes or underscores.' });
+    if (!EMAIL_RE.test(username)) return json(400, { error: 'Enter a valid email address. They sign in with it.' });
     if (password.length < 8) return json(400, { error: 'Use at least 8 characters for the password.' });
     if ((await store.countAdmins()) >= MAX_STAFF + 1) {
       return json(400, { error: `You can have up to ${MAX_STAFF} staff accounts. Delete one to add another.` });
     }
     try {
-      return json(201, { admin: await store.createAdmin({ username, name, role, password }) });
+      return json(201, { admin: await store.createAdmin({ username, name, role, job: cleanJob(body.job), password, branch, mustChange: true }) });
     } catch (e) {
       return json(400, { error: e.message });
     }
@@ -620,14 +760,14 @@ async function route(request, out) {
 
   const m = p.match(/^\/api\/admin\/admins\/([^/]+)$/);
   if (m && (method === 'PATCH' || method === 'DELETE')) {
-    if (!isOwner) return json(403, { error: 'Only owners can change staff accounts.' });
+    if (!isOwner) return json(403, { error: 'Only the admin can change staff accounts.' });
     const username = decodeURIComponent(m[1]);
     const target = await store.getAdmin(username);
     if (!target) return json(404, { error: 'No such account.' });
 
     if (method === 'DELETE') {
       if (username === me.username) return json(400, { error: 'You can’t delete your own account.' });
-      if (target.role === 'owner' && (await store.countOwners()) <= 1) return json(400, { error: 'Keep at least one owner.' });
+      if (target.role === 'owner' && (await store.countOwners()) <= 1) return json(400, { error: 'Keep at least one admin.' });
       await store.deleteAdmin(username);
       store.forgetSessionsOf(username);
       return json(200, { ok: true });
@@ -636,33 +776,47 @@ async function route(request, out) {
     const body = await readBody(request);
     const patchFields = {};
     if (typeof body.name === 'string') patchFields.name = clean(body.name, 60) || username;
+    if (typeof body.job === 'string') patchFields.job = cleanJob(body.job);
     if (body.role === 'owner' || body.role === 'agent') {
       if (target.role === 'owner' && body.role === 'agent' && (await store.countOwners()) <= 1) {
-        return json(400, { error: 'Keep at least one owner.' });
+        return json(400, { error: 'Keep at least one admin.' });
       }
       patchFields.role = body.role;
     }
     if (typeof body.password === 'string' && body.password) {
       if (body.password.length < 8) return json(400, { error: 'Use at least 8 characters for the password.' });
       patchFields.password = body.password;
+      patchFields.mustChange = username !== me.username;
     }
+    if (typeof body.branch === 'string') patchFields.branch = cleanBranch(body.branch);
     const admin = await store.updateAdmin(username, patchFields);
-    store.forgetSessionsOf(username);
+    if (patchFields.password) {
+      await store.endSessionsOf(username, username === me.username ? token : '');
+      await store.unblockLogin(username);
+    }
+    else store.forgetSessionsOf(username);
     return json(200, { admin });
   }
 
   // ---------- CRM ----------
   if (p === '/api/admin/contacts' && method === 'GET') {
-    return json(200, { contacts: await crm.list(), statuses: crm.STATUSES, sources: crm.SOURCES });
+    return json(200, { contacts: (await crm.list()).filter((c) => seesContact(me, c)), statuses: crm.STATUSES, sources: crm.SOURCES });
   }
   if (p === '/api/admin/contacts' && method === 'POST') {
     try {
-      const contact = await crm.create(await readBody(request), by);
+      const body = await readBody(request);
+      if (branchOf(me) && !body.clinic) body.clinic = me.branch; // or they couldn't see their own entry
+      const contact = await crm.create(body, by);
       out.toAdmins({ type: 'contact', contact });
       return json(201, { contact });
     } catch (e) {
       return json(400, { error: e.message });
     }
+  }
+  const one = branchOf(me) && p.match(/^\/api\/admin\/contacts\/([\w-]+)/);
+  if (one) {
+    const contact = await crm.get(one[1]);
+    if (!contact || !seesContact(me, contact)) return json(404, { error: 'No such contact.' });
   }
   // Appointment actions from the Contacts tab. With notify, the patient is told in their chat (if they have one).
   const am = p.match(/^\/api\/admin\/contacts\/([\w-]+)\/appointment(\/cancel)?$/);
@@ -727,7 +881,20 @@ async function route(request, out) {
     }
   }
 
+  if (p === '/api/admin/translate' && method === 'POST') {
+    const body = await readBody(request);
+    return translateText(clean(body.text, MAX_TEXT), body.from, body.to);
+  }
+
+  if (p === '/api/admin/import' && method === 'POST') {
+    if (!isOwner) return json(403, { error: 'Only the admin can import a backup.' });
+    const body = await readBody(request, 4_000_000);
+    if (!Array.isArray(body.conversations) && !Array.isArray(body.contacts)) return json(400, { error: 'This is not a CRM backup file.' });
+    return json(200, await importBackup(body));
+  }
+
   if (p === '/api/admin/export' && method === 'GET') {
+    if (!isOwner) return json(403, { error: 'Only the admin can download a backup.' });
     const messages = await store.allMessages();
     const byConv = new Map();
     for (const { conversationId, _id, ...rest } of messages) {
@@ -735,7 +902,7 @@ async function route(request, out) {
       byConv.get(conversationId).push({ id: _id, ...rest });
     }
     const conversations = (await store.allConversations()).map((c) => ({ ...c, messages: byConv.get(c.id) || [] }));
-    return json(200, { exportedAt: now(), conversations });
+    return json(200, { exportedAt: now(), conversations, contacts: await crm.exportAll() });
   }
 
   return json(404, { error: 'Not found' });

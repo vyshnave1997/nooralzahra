@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { openChat } from './ChatWidget';
+import ContactStrip from './ContactStrip';
 import { useI18n } from './LanguageProvider';
 
 const FOOTER_SERVICES = ['general-practitioner', 'laboratory', 'dental-implants', 'orthodontics', 'pediatric-dentistry', 'hollywood-smile', 'teeth-whitening'];
@@ -10,6 +12,8 @@ export default function Footer() {
   const year = new Date().getFullYear();
 
   return (
+    <>
+    <ContactStrip />
     <footer className="nz-footer">
       <div className="nz-container nz-footer-grid">
         <div className="nz-footer-brand">
@@ -46,22 +50,15 @@ export default function Footer() {
 
         <div className="nz-footer-contact">
           <h2 className="nz-footer-title">{t.footer.visit}</h2>
-          <p>{t.footer.address}</p>
           <p>{t.footer.hours}</p>
-          <p>
-            <span className="nz-footer-k">{t.footer.call}</span>
-            <a href="tel:+971562968753" dir="ltr">+971 56 296 8753</a>
-          </p>
-          <p>
-            <span className="nz-footer-k">{t.footer.email}</span>
-            <a href="mailto:care@nooralzahra.com">care@nooralzahra.com</a>
-          </p>
           <p><Link href="/branches" className="nz-footer-more">{t.footer.allClinics}</Link></p>
+          <button type="button" className="nz-btn nz-btn-primary" onClick={openChat}>{t.hero.chat}</button>
         </div>
       </div>
       <div className="nz-container nz-subfooter">
         © {year} {t.footer.rights}
       </div>
     </footer>
+    </>
   );
 }

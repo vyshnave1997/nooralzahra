@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { dentistsData, doctorSlug } from '@/data/dentists';
 
 export default function About() {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -130,133 +131,23 @@ export default function About() {
             </div>
           </div>
           <div className="row g-4 team-cards-row">
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-deviprabha" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/devi.jpeg" className="w-100 wow scaleIn" alt="Dr. Deviprabha" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Deviprabha</h4>
-                      <p className="mb-2 text-muted">Co-Founder & Medical Director</p>
+            {dentistsData.map((doc) => (
+              <div className="col-lg-3 col-md-6" key={doc.id}>
+                <Link href={`/dentists#${doctorSlug(doc.name)}`} className="text-decoration-none">
+                  <div className="relative rounded-1 overflow-hidden cursor-pointer">
+                    <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
+                      <img src={doc.image} className="w-100 wow scaleIn" alt={doc.name} />
+                    </div>
+                    <div className="abs w-100 start-0 bottom-0 z-3">
+                      <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
+                        <h4 className="mb-0 text-dark">{doc.name}</h4>
+                        <p className="mb-2 text-muted">{doc.role}</p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-arya-n-s" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/DR-ARYA-e1777893641789.webp" className="w-100 wow scaleIn" alt="Dr. Arya N S" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Arya N S</h4>
-                      <p className="mb-2 text-muted role-long">Medical Director (Al Ghubaiba Branch)</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-preethi-thomas-panicker" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/Dr.-Preethi-Thomas-Panicker.webp" className="w-100 wow scaleIn" alt="Dr. Preethi Thomas Panicker" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Preethi Thomas Panicker</h4>
-                      <p className="mb-2 text-muted">General Dentist</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-beema-thasneem" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/Dr.-Beema-Thasneem.webp" className="w-100 wow scaleIn" alt="Dr. Beema Thasneem" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Beema Thasneem</h4>
-                      <p className="mb-2 text-muted">General Dentist</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-henna-km" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/Dr-Henna-KM.webp" className="w-100 wow scaleIn" alt="Dr. Henna KM" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Henna KM</h4>
-                      <p className="mb-2 text-muted">General Dentist</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-ajisa" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/Dr.Ajisa.webp" className="w-100 wow scaleIn" alt="Dr. Ajisa" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Ajisa</h4>
-                      <p className="mb-2 text-muted">General Dentist</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-venkata-amitha" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/Dr.Venkata-Amitha.webp" className="w-100 wow scaleIn" alt="Dr. Venkata Amitha" />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Venkata Amitha</h4>
-                      <p className="mb-2 text-muted">General Dentist</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            <div className="col-lg-3 col-md-6">
-              <Link href="/dentists#dr-sreelekshmi-s" className="text-decoration-none">
-                <div className="relative rounded-1 overflow-hidden cursor-pointer">
-                  <div className="rounded-1 overflow-hidden wow fadeIn zoomIn bg-white">
-                    <img src="/images/DOC/Dr.Sreelekshmi.webp" className="w-100 wow scaleIn" alt="Dr. Sreelekshmi S." />
-                  </div>
-                  <div className="abs w-100 start-0 bottom-0 z-3">
-                    <div className="p-2 rounded-10 m-3 text-center bg-white wow fadeInDown">
-                      <h4 className="mb-0 text-dark">Dr. Sreelekshmi S.</h4>
-                      <p className="mb-2 text-muted">General Dentist</p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
+                </Link>
+              </div>
+            ))}
           </div>
         </div>
       </section>

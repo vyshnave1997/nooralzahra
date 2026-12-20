@@ -154,7 +154,38 @@ html[dir="rtl"] .sticky-socials { right: auto; left: 0; }
   html[dir="rtl"] .sticky-socials { right: auto !important; left: 20px !important; }
 }
 
+/* WhatsApp button: choose a clinic */
+.nz-wa { position: relative; display: flex; }
+button.sticky-social-item { border: 0; cursor: pointer; }
+.nz-wa-panel {
+  position: absolute;
+  top: 0;
+  inset-inline-end: calc(100% + 12px);
+  width: min(290px, calc(100vw - 104px));
+  padding: 14px 8px 8px;
+  background: #fff;
+  border: 1px solid var(--nz-line);
+  border-radius: var(--nz-radius-lg);
+  box-shadow: 0 18px 44px rgba(15, 58, 64, .2);
+  text-align: start;
+}
+.nz-wa-panel[hidden] { display: none; }
+.nz-wa-title { margin: 0 10px 6px; color: var(--nz-ink); font-size: 15px; font-weight: 700; line-height: 1.35; }
+.nz-wa-panel ul { list-style: none; margin: 0; padding: 0; }
+.nz-wa-panel li { margin: 0; padding: 0; }
+.nz-wa-panel a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px; border-radius: var(--nz-radius); color: var(--nz-text); text-decoration: none; }
+.nz-wa-panel a:hover, .nz-wa-panel a:focus-visible { background: var(--nz-mist); color: var(--nz-ink); }
+.nz-wa-panel a > i { flex: none; color: #128C4A; font-size: 24px; }
+.nz-wa-panel strong { display: block; color: var(--nz-ink); font-size: 15px; line-height: 1.35; }
+.nz-wa-panel bdi { font-size: 14px; }
+@media (max-width: 768px) {
+  .nz-wa-panel { top: auto; bottom: 0; }
+}
+
 #content { margin-top: 0 !important; padding-top: 0 !important; }
+
+/* The legacy template collapses every <nav> to zero height on small screens. */
+nav.nz-hero-links, nav.nz-crumb, .nz-drawer nav { height: auto; }
 
 /* ---------- Layout primitives ---------- */
 .nz-container {
@@ -565,33 +596,6 @@ html[lang="fr"] .nz-display { font-size: clamp(36px, 4.9vw, 64px); max-width: 17
 .nz-hero-media { position: relative; }
 .nz-arch-hero { aspect-ratio: 4 / 5; max-height: 640px; margin-inline-start: auto; }
 .nz-arch-hero img { object-position: 60% center; }
-.nz-status {
-  position: absolute;
-  inset-inline-start: -28px;
-  bottom: 40px;
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  background: #fff;
-  border: 1px solid var(--nz-line);
-  border-radius: 16px;
-  padding: 16px 18px;
-  box-shadow: 0 20px 40px -24px rgba(15, 58, 64, .45);
-  max-width: 260px;
-}
-.nz-status div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--nz-muted); line-height: 1.45; }
-.nz-status strong { color: var(--nz-ink); font-size: 16px; }
-.nz-status-hours { color: var(--nz-ink); font-weight: 600; }
-
-.nz-status-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-top: 7px;
-  border-radius: 50%;
-  background: #2DBE6C;
-  box-shadow: 0 0 0 4px rgba(45, 190, 108, .18);
-}
 
 
 /* ---------- Full-bleed hero ---------- */
@@ -641,7 +645,6 @@ html[dir="rtl"] .nz-hero-shade {
 .nz-hero-full .nz-chip { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .35); color: #fff; }
 .nz-hero-full .nz-chip:hover { border-color: #fff; background: rgba(255, 255, 255, .16); }
 .nz-hero-full .nz-chip.is-active { background: #fff; border-color: #fff; color: var(--nz-ink); }
-.nz-hero-full .nz-status { inset-inline-start: auto; inset-inline-end: var(--nz-gutter); bottom: 96px; }
 
 @media (max-width: 991px) {
   /* Phone/tablet: photo across the top, copy on solid ink below it. */
@@ -652,17 +655,7 @@ html[dir="rtl"] .nz-hero-shade {
   .nz-hero-shade, html[dir="rtl"] .nz-hero-shade {
     background: linear-gradient(180deg, rgba(15, 58, 64, 0) 0, rgba(15, 58, 64, .1) calc(var(--nz-hero-photo) * .38), rgba(15, 58, 64, .9) calc(var(--nz-hero-photo) * .78), var(--nz-ink) var(--nz-hero-photo));
   }
-  .nz-hero-full .nz-status { position: static; margin-top: 28px; max-width: none; display: inline-flex; }
 }
-
-/* ---------- Practical info strip ---------- */
-.nz-info { background: var(--nz-ink); color: #fff; padding: 28px 0; }
-.nz-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
-.nz-info-grid > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.nz-info-grid > div + div { border-inline-start: 1px solid rgba(255, 255, 255, .16); padding-inline-start: 24px; }
-.nz-info-k { font-size: 14px; color: rgba(255, 255, 255, .64); }
-.nz-info a, .nz-info span:not(.nz-info-k) { color: #fff; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
-.nz-info a:hover { color: var(--nz-teal); }
 
 /* ---------- About ---------- */
 .nz-about-media { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
@@ -892,25 +885,26 @@ html, body { overflow-x: clip; }
   border-radius: var(--nz-radius-lg);
   overflow: hidden;
   background: #fff;
-  border: 1px solid var(--nz-line);
+  border: 1.5px solid #111;
   box-shadow: 0 -12px 32px -24px rgba(15, 58, 64, .45), 0 24px 48px -32px rgba(15, 58, 64, .4);
   transform-origin: 50% 0;
   transform: scale(calc(1 - var(--covered) * .06));
   filter: brightness(calc(1 - var(--covered) * .12));
   will-change: transform;
 }
-.nz-stack-item:nth-child(4n + 2) .nz-stack-card { background: var(--nz-mist); border-color: transparent; }
-.nz-stack-item:nth-child(4n + 3) .nz-stack-card { background: var(--nz-ink); border-color: transparent; color: #fff; }
-.nz-stack-item:nth-child(4n + 4) .nz-stack-card { background: var(--nz-pearl); }
 
-.nz-stack-photo { position: relative; background: var(--nz-mist); min-height: 100%; }
+.nz-stack-photo { position: relative; overflow: hidden; background: var(--nz-mist); min-height: 100%; }
+/* Cut-out photos: each person stands on the bottom edge and is 88% of the frame tall,
+   so there is the same space above every head (--gap is set per photo in HomeClient). */
 .nz-stack-photo img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 20%;
+  bottom: -3px; /* hides the sliver of empty space under some cut-outs */
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: calc(88% / (1 - var(--gap, 0)));
+  translate: -50% 0;
+  transform-origin: 50% 100%;
   transition: transform .5s ease;
 }
 .nz-stack-card:hover .nz-stack-photo img { transform: scale(1.04); }
@@ -938,17 +932,9 @@ html[dir="rtl"] .nz-stack-name { text-align: right; }
 .nz-stack-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .nz-stack-actions .nz-btn { min-height: 42px; padding: 9px 18px; font-size: 15px; }
 
-/* card colour variants */
-.nz-stack-item:nth-child(4n + 2) .nz-stack-role { background: #fff; }
-.nz-stack-item:nth-child(4n + 3) .nz-stack-num { color: var(--nz-teal); }
-.nz-stack-item:nth-child(4n + 3) .nz-stack-role { background: rgba(255, 255, 255, .12); color: #fff; }
-.nz-stack-item:nth-child(4n + 3) .nz-btn-primary { background: var(--nz-teal); color: var(--nz-ink); }
-.nz-stack-item:nth-child(4n + 3) .nz-btn-primary:hover { background: #fff; }
-.nz-stack-item:nth-child(4n + 3) .nz-btn-ghost { color: #fff; border-color: rgba(255, 255, 255, .7); }
-.nz-stack-item:nth-child(4n + 3) .nz-btn-ghost:hover { background: rgba(255, 255, 255, .12); }
 
 @media (max-width: 991px) {
-  .nz-team-stack { grid-template-columns: 1fr; }
+  .nz-team-stack { grid-template-columns: minmax(0, 1fr); }
   .nz-team-intro { position: static; }
 }
 @media (max-width: 640px) {
@@ -956,7 +942,6 @@ html[dir="rtl"] .nz-stack-name { text-align: right; }
   .nz-stack-item { top: calc(var(--nz-header-h) + 16px + var(--i) * 10px); }
   .nz-stack-card { grid-template-columns: 1fr; min-height: 0; }
   .nz-stack-photo { aspect-ratio: 4 / 3; min-height: 0; }
-  .nz-stack-photo img { object-position: center 15%; }
   .nz-stack-num { margin-bottom: 4px; }
   .nz-stack-actions .nz-btn { flex: 1 1 auto; }
 }
@@ -984,7 +969,9 @@ html[dir="rtl"] .nz-stack-name { text-align: right; }
   color: var(--nz-ink) !important;
   border-radius: 0;
   margin: 0;
+  position: relative;
 }
+.nz-accordion .accordion-section-title:before { float: none; position: absolute; top: 20px; right: 0; padding: 0; text-align: center; }
 html[dir="rtl"] .nz-accordion .accordion-section-title { padding: 20px 0 20px 40px; }
 html[dir="rtl"] .nz-accordion .accordion-section-title:before { right: auto !important; left: 0 !important; }
 .nz-accordion .accordion-section-content { padding: 16px 0 24px; color: var(--nz-muted); border: 0; background: none; }
@@ -1012,6 +999,20 @@ html[dir="rtl"] .nz-accordion .accordion-section-title:before { right: auto !imp
 .nz-cta p { margin: 0; color: rgba(255, 255, 255, .85); }
 .nz-cta-row { display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
 
+/* ---------- Contact details above the footer ---------- */
+.nz-contacts { background: var(--nz-ink); color: rgba(255, 255, 255, .78); padding: 44px 0; }
+.nz-contacts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 22px; }
+.nz-contacts h2 { margin: 0; font-size: 24px; line-height: 1.3; color: #fff; }
+.nz-contacts h3 { margin: 0 0 4px; font-size: 17px; line-height: 1.35; color: #fff; }
+.nz-contacts-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.nz-contacts-grid li { display: flex; flex-direction: column; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .2); }
+.nz-contacts-grid p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+html[dir="rtl"] .nz-contacts-grid p[dir="ltr"] { text-align: right; }
+.nz-contacts-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: auto; }
+.nz-contacts a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: #fff; font-size: 15.5px; font-weight: 600; text-decoration: none; }
+.nz-contacts a:hover { color: var(--nz-teal); }
+.nz-contacts i { color: var(--nz-teal); }
+
 /* ---------- Footer ---------- */
 .nz-footer { background: var(--nz-pearl); border-top: 1px solid var(--nz-line); padding: 64px 0 0; color: var(--nz-text); }
 .nz-footer-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr; gap: 40px; }
@@ -1022,7 +1023,6 @@ html[dir="rtl"] .nz-accordion .accordion-section-title:before { right: auto !imp
 .nz-footer-links a, .nz-footer-contact a { color: var(--nz-text); text-decoration: none; }
 .nz-footer-links a:hover, .nz-footer-contact a:hover { color: var(--nz-teal-deep); }
 .nz-footer-contact p { margin: 0 0 12px; color: var(--nz-muted); }
-.nz-footer-k { display: block; color: var(--nz-ink); font-weight: 600; font-size: 15px; }
 .nz-social { display: flex; gap: 8px; margin-top: 18px; }
 .nz-social a {
   display: inline-grid;
@@ -1275,6 +1275,7 @@ html[dir="rtl"] .nz-send-icon { transform: scaleX(-1); }
 
 /* ---------- Clinics ---------- */
 .nz-clinic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.nz-clinic-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .nz-clinic-list { display: grid; gap: 28px; }
 .nz-clinic {
   display: grid;
@@ -1299,7 +1300,8 @@ html[dir="rtl"] .nz-send-icon { transform: scaleX(-1); }
 html[dir="rtl"] .nz-clinic-brand { text-align: right; }
 .nz-clinic-address { margin: 0 0 4px; color: var(--nz-text); font-size: 15.5px; line-height: 1.5; }
 html[dir="rtl"] .nz-clinic-address[dir="ltr"] { text-align: right; }
-.nz-clinic-hours { margin: 0 0 14px; color: var(--nz-muted); font-size: 15px; }
+.nz-clinic-hours { margin: 0 0 4px; color: var(--nz-muted); font-size: 15px; }
+.nz-clinic-phone { margin: 0 0 14px; font-size: 15.5px; font-weight: 700; }
 .nz-clinic-k { margin: 0 0 6px; font-size: 13.5px; color: var(--nz-muted); }
 .nz-care { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .nz-care-item { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1.5px solid var(--nz-line); color: var(--nz-ink); font-size: 14px; font-weight: 500; text-decoration: none; }
@@ -1342,9 +1344,6 @@ section.nz-section-tight { padding-top: clamp(32px, 5vw, 56px); }
 @media (max-width: 991px) {
   .nz-hero-grid, .nz-split, .nz-why, .nz-faq { grid-template-columns: 1fr; }
   .nz-hero-media { max-width: 520px; width: 100%; margin-inline: auto; }
-  .nz-status { inset-inline-start: 12px; bottom: 20px; }
-  .nz-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nz-info-grid > div:nth-child(3) { border-inline-start: 0; padding-inline-start: 0; }
   .nz-steps { grid-template-columns: 1fr; }
   .nz-testimonials { grid-template-columns: 1fr; }
   .nz-footer-grid { grid-template-columns: 1fr 1fr; }
@@ -1357,12 +1356,9 @@ section.nz-section-tight { padding-top: clamp(32px, 5vw, 56px); }
   .nz-logo img { width: 112px; }
   .nz-header-book { display: none; }
   .nz-header-row { gap: 12px; }
-  .nz-info-grid { grid-template-columns: 1fr; gap: 16px; }
-  .nz-info-grid > div + div { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid rgba(255, 255, 255, .16); padding-top: 16px; }
   .nz-why-grid { grid-template-columns: 1fr; gap: 24px; }
   .nz-footer-grid { grid-template-columns: 1fr; gap: 32px; }
   .nz-actions .nz-btn { flex: 1 1 100%; white-space: normal; text-align: center; }
-  .sticky-social-item.instagram, .sticky-social-item.tiktok { display: none !important; }
   .nz-about-media { gap: 12px; }
   .nz-arch-offset { margin-top: 36px; }
   .nz-chat { inset-inline-end: 16px; bottom: 16px; }
@@ -1532,3 +1528,205 @@ html[dir="rtl"] .nz-hero-links a:hover::after { transform: translateX(-2px); }
 /* Chat: appointment confirmed by the team */
 .nz-chat-panel .nz-msg.is-confirmed p { background: #E6F6EE; color: #0F3D24; border: 1px solid #BFE6CF; font-weight: 600; }
 .nz-chat-panel .nz-msg.is-cancelled p { background: #FDF0EF; color: #6E1A15; border: 1px solid #F4CFCB; font-weight: 600; }
+
+/* ---------- Phones: spacing and layout for every page ---------- */
+.nz-footer-contact .nz-btn { margin-top: 4px; }
+@media (max-width: 991px) {
+  /* Bootstrap's 48px gutter is wider than the page padding and pushes rows off screen */
+  .gx-5, .g-5 { --bs-gutter-x: 1.5rem; }
+}
+@media (max-width: 767px) {
+  #content .container { padding-inline: var(--nz-gutter); }
+  #content h2:not([class*="nz-"]) { font-size: 28px; line-height: 1.2; }
+  #subheader { padding: 32px 0 24px; }
+  #subheader h1 { font-size: 30px; line-height: 1.2; margin-bottom: 0; }
+  #content #subheader h2 { font-size: 18px; margin: 6px 0 0; }
+  #content .p-40 { padding: 22px; }
+  #content .fs-32 { font-size: 22px !important; line-height: 1.4; }
+  #content .ul-check.fs-24, #content .ul-check.fs-500 { font-size: 17px !important; line-height: 1.5; }
+  #content .half-fluid .image { min-height: 280px; }
+  #content .half-fluid .my-5 { margin-block: 0 !important; }
+
+  /* Photos keep the page margins instead of sticking to one side */
+  #content .mobile-100vw {
+    width: 100% !important;
+    left: auto;
+    right: auto;
+    margin-inline: 0 !important;
+    border-radius: var(--nz-radius-lg) !important;
+  }
+
+  /* Dentists page: the big number sat on top of the text */
+  #content .fs-150.op-1 { display: none; }
+
+  /* About page: two doctors per row, name under the photo */
+  .team-cards-row { --bs-gutter-x: 12px; --bs-gutter-y: 12px; }
+  .team-cards-row > div { width: 50%; }
+  .team-cards-row > div > a { display: block; height: 100%; }
+  .team-cards-row > div > a > .relative { height: 100%; background: #fff; }
+  .team-cards-row img { aspect-ratio: 1; object-fit: cover; object-position: center top; }
+  .team-cards-row .abs { position: static; }
+  .team-cards-row .abs > div { margin: 0 !important; padding: 12px 10px !important; }
+  .team-cards-row h4, .team-cards-row a[href*="dr-arya-n-s"] h4 { font-size: 16px !important; line-height: 1.3; }
+  .team-cards-row p { margin: 4px 0 0 !important; line-height: 1.35; }
+}
+@media (max-width: 640px) {
+  section.nz-section { padding: 48px 0; }
+  section.nz-section-tight { padding-top: 28px; }
+  .nz-section-head { margin-bottom: 24px; }
+  .nz-cta { padding: 40px 0; }
+  .nz-crumb { margin-bottom: 12px; }
+
+  /* Treatments: colour tiles become compact rows */
+  .nz-bento > li:is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(7)) .nz-bento-card { min-height: 190px; }
+  .nz-bento > li:is(:nth-child(3), :nth-child(4), :nth-child(6), :nth-child(8)) .nz-bento-card { flex-direction: row; align-items: center; justify-content: flex-start; padding: 16px; }
+  .nz-bento > li:is(:nth-child(3), :nth-child(4), :nth-child(6), :nth-child(8)) .nz-bento-go { display: none; }
+  .nz-bento > li:is(:nth-child(3), :nth-child(4), :nth-child(6), :nth-child(8)) .nz-bento-text { flex: 1; min-width: 0; gap: 3px; }
+  .nz-bento-title { font-size: 18px; }
+
+  .nz-why-grid { gap: 18px; }
+  .nz-why-grid dt { margin-bottom: 2px; padding-top: 14px; }
+
+  /* Steps: number beside the text */
+  .nz-steps { gap: 12px; }
+  .nz-steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding: 18px; }
+  .nz-steps li::before { grid-row: span 2; margin: 0; }
+  .nz-steps h3 { font-size: 19px; margin: 0 0 4px; }
+  .nz-quote { margin-top: 32px; }
+
+  .nz-testimonials { gap: 14px; }
+  .nz-testimonials figure { padding: 20px; gap: 16px; }
+  .nz-testimonials blockquote { font-size: 16.5px; }
+  .nz-accordion .accordion-section-title { font-size: 17px; padding-block: 16px; }
+  .nz-accordion .accordion-section-title:before { top: 16px; }
+
+  .nz-clinic-grid, .nz-clinic-list { gap: 16px; }
+  .nz-clinic, .nz-clinic-list .nz-clinic { padding: 16px; gap: 16px; }
+  .nz-clinic-actions .nz-btn { flex: 1 1 auto; padding-inline: 12px; min-height: 44px; }
+  .nz-clinic-actions .nz-btn-primary { flex-basis: 100%; }
+
+  /* Footer: the two link lists sit side by side */
+  .nz-footer { padding-top: 40px; }
+  .nz-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+  .nz-footer-brand, .nz-footer-contact { grid-column: 1 / -1; }
+  .nz-footer-contact .nz-btn { width: 100%; }
+}
+@media (max-width: 640px) {
+  /* Hero: everything down to "Popular treatments" fits on the first screen */
+  .nz-hero.nz-hero-full { --nz-hero-photo: max(330px, calc(100% - 320px)); padding: 120px 0 24px; }
+  .nz-hero-shade, html[dir="rtl"] .nz-hero-shade {
+    background: linear-gradient(180deg, rgba(15, 58, 64, 0) 0, rgba(15, 58, 64, .05) calc(var(--nz-hero-photo) * .3), rgba(15, 58, 64, .82) calc(var(--nz-hero-photo) * .68), var(--nz-ink) var(--nz-hero-photo));
+  }
+  .nz-eyebrow { margin-bottom: 12px; }
+  .nz-hero-full .nz-display { margin-bottom: 12px; }
+  .nz-hero-full .nz-lead { font-size: 16px; line-height: 1.5; margin-bottom: 18px; }
+  .nz-hero-full .nz-actions { gap: 8px; }
+  .nz-hero-full .nz-actions .nz-btn { flex: 1 1 auto; padding-inline: 14px; font-size: 15.5px; }
+  .nz-hero-full .nz-rating { margin: 14px 0; }
+  .nz-hero-links { padding-top: 14px; }
+  .nz-hero-links ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--nz-gutter));
+    padding-inline: var(--nz-gutter);
+  }
+  .nz-hero-links ul::-webkit-scrollbar { display: none; }
+  .nz-hero-links li { flex: none; }
+  .nz-hero-links a { min-height: 42px; white-space: nowrap; }
+}
+@media (max-width: 767px) {
+  .nz-contacts { padding: 32px 0 24px; }
+  .nz-contacts-head { margin-bottom: 12px; }
+  .nz-contacts h2 { font-size: 22px; }
+  .nz-contacts-grid { grid-template-columns: 1fr; gap: 12px; }
+  .nz-contacts-grid li { padding-top: 14px; }
+  .nz-contacts-grid p { margin-bottom: 2px; }
+}
+@media (max-width: 640px) {
+  /* The floating buttons would cover the hero's own buttons, so they appear after the hero (class set by HomeClient). */
+  body.nz-at-hero .sticky-socials,
+  body.nz-at-hero .nz-chat:not(:has(.nz-chat-panel.is-open)) { visibility: hidden; opacity: 0; }
+  .sticky-socials, .nz-chat { transition: opacity .2s ease; }
+  /* One row at the bottom, beside the chat button. */
+  .sticky-socials { flex-direction: row; align-items: center; gap: 10px; bottom: 21px !important; right: 84px !important; }
+  html[dir="rtl"] .sticky-socials { right: auto !important; left: 84px !important; }
+  .sticky-social-item { width: 46px; height: 46px; font-size: 22px; }
+  .nz-wa { position: static; }
+  .nz-wa-panel { bottom: calc(100% + 14px); inset-inline-end: -68px; width: min(290px, calc(100vw - 32px)); }
+}
+@media (max-width: 640px) {
+  .nz-hero-grid, .nz-split, .nz-why, .nz-faq { grid-template-columns: minmax(0, 1fr); }
+  .nz-h2, .nz-display, .nz-footer-links a { overflow-wrap: break-word; }
+}
+@media (max-width: 350px) {
+  .nz-header-row { gap: 6px; }
+  .nz-logo img { width: 92px; }
+  .nz-h2 { font-size: 25px; }
+}
+/* Laptops: keep the whole hero, including popular treatments, on the first screen */
+@media (min-width: 992px) and (max-height: 820px) {
+  .nz-hero.nz-hero-full { padding: 36px 0; }
+  .nz-hero-links { max-width: 680px; padding-top: 16px; }
+  .nz-hero-full .nz-lead { margin-bottom: 24px; }
+  .nz-hero-full .nz-rating { margin: 18px 0; }
+}
+@media (max-width: 640px) {
+  /* Wide crop on phones: keep the shop sign in view */
+  .nz-clinic-photo img { object-position: 50% 18%; }
+}
+@media (max-width: 640px) {
+  .nz-stack, .nz-footer-links { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 641px) and (max-width: 991px) {
+  .nz-hero.nz-hero-full { padding-top: 320px; }
+}
+@media (max-width: 350px) {
+  .nz-btn { white-space: normal; text-align: center; }
+}
+
+/* ---------- Chat: full enquiry form, calendar and time selector (components/ChatFields.tsx, ChatRequestForm.tsx) ---------- */
+.nz-chat-request { width: 100%; flex: none; }
+.nz-chat-request .nz-book-field { gap: 4px; }
+.nz-chat-panel .nz-chat-request .nz-book-label { font-weight: 600; color: var(--nz-ink); }
+.nz-chat-panel .nz-book-input { width: 100%; min-height: 42px; border: 1.5px solid var(--nz-line); border-radius: 10px; padding: 8px 12px; background: #fff; font: 400 15px var(--nz-font-body); color: var(--nz-ink); }
+.nz-chat-panel .nz-book-input:focus { outline: none; border-color: var(--nz-teal-deep); box-shadow: 0 0 0 3px rgba(7, 194, 185, .25); }
+.nz-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 42px; padding: 8px 12px; border: 1.5px solid var(--nz-line); border-radius: 10px; background: #fff; color: var(--nz-ink); font: 400 15px/1.3 var(--nz-font-body); text-align: start; cursor: pointer; }
+.nz-pick svg { flex: none; color: var(--nz-teal-deep); }
+.nz-pick.is-empty { color: var(--nz-muted); }
+.nz-pick:hover, .nz-pick.is-open { border-color: var(--nz-teal-deep); }
+.nz-pick:focus-visible { outline: none; border-color: var(--nz-teal-deep); box-shadow: 0 0 0 3px rgba(7, 194, 185, .25); }
+.nz-cal { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--nz-line); border-radius: 12px; background: #fff; box-shadow: 0 8px 22px rgba(16, 24, 25, .08); }
+.nz-cal-head { display: flex; align-items: center; justify-content: space-between; font-size: 14.5px; color: #111; }
+.nz-cal-head button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--nz-pearl); color: #111; cursor: pointer; }
+.nz-cal-head button:disabled { opacity: .35; cursor: default; }
+[dir="rtl"] .nz-cal-chev { transform: scaleX(-1); }
+.nz-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.nz-cal-wd { padding: 2px 0 4px; font-size: 11px; font-weight: 700; color: #5b6b6d; overflow: hidden; }
+.nz-cal-grid button { height: 36px; padding: 0; border: 1.5px solid transparent; border-radius: 10px; background: none; color: #111; font: 700 14px var(--nz-font-body); cursor: pointer; }
+.nz-cal-grid button:hover:not(:disabled) { border-color: var(--nz-teal); }
+.nz-cal-grid button.is-today { border-color: var(--nz-line); }
+.nz-cal-grid button:disabled { color: #B4BEBF; font-weight: 500; cursor: default; }
+.nz-cal-grid button.is-active, .nz-time-tabs button.is-active { background: var(--nz-teal-deep); border-color: var(--nz-teal-deep); color: #fff; }
+.nz-time-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.nz-time-tabs button { min-height: 36px; padding: 4px; border: 1px solid var(--nz-line); border-radius: 10px; background: #fff; color: #111; font: 700 13px/1.2 var(--nz-font-body); cursor: pointer; }
+.nz-time-tabs button:disabled { opacity: .4; cursor: default; }
+.nz-chat-keep { min-height: 40px; border: 0; background: none; color: var(--nz-teal-deep); font: 700 14px var(--nz-font-body); text-decoration: underline; cursor: pointer; }
+.nz-cal button:focus-visible, .nz-chat-keep:focus-visible { outline: 2px solid var(--nz-teal-deep); outline-offset: 2px; }
+.nz-chat-panel .nz-msg p { white-space: pre-line; }
+
+/* Arabic weekday names are long: keep them apart in the chat calendar. */
+html[lang="ar"] .nz-cal-wd { font-size: 10.5px; letter-spacing: -.3px; }
+
+/* The page behind an open chat doesn't scroll or booking form (lib/useScrollLock.ts adds the class). */
+html.nz-scroll-lock { overflow: hidden !important; }
+html.nz-scroll-lock body { padding-inline-end: var(--nz-scrollbar, 0); }
+.booking-modal-popup, .nz-chat-body, .nz-chat-panel .nz-select-list, .nz-chat-panel textarea { overscroll-behavior: contain; }
+
+/* Suggested questions: dark text on a light pill, the same when hovered or tapped (phones keep the hover look after a tap). */
+.nz-chat-panel .nz-chat-chips button { min-height: 42px; padding: 8px 16px; border: 1.5px solid #9CCFCA; background: #EFF9F8 !important; color: #0F3A40 !important; -webkit-text-fill-color: #0F3A40; font-size: 15px; line-height: 1.35; text-align: start; white-space: normal; }
+.nz-chat-panel .nz-chat-chips button:hover, .nz-chat-panel .nz-chat-chips button:focus-visible { border-color: var(--nz-teal-deep); background: #D8F0ED !important; }
+.nz-chat-wait { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0; padding: 10px 14px; border-radius: 12px; background: #FFF6E8; color: #4A3600; font-size: 14.5px; line-height: 1.5; }
+.nz-chat-wait i { flex: none; width: 16px; height: 16px; margin-top: 3px; border: 2px solid #E3C48A; border-top-color: #8A5A12; border-radius: 50%; animation: nz-wait 1s linear infinite; }
+@keyframes nz-wait { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nz-chat-wait i { animation: none; } }

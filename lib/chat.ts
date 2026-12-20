@@ -16,6 +16,8 @@ export type ChatMessage = {
   from: ChatFrom;
   text: string;
   at: string;
+  /** What staff typed, when it was translated before sending. Shown in the console only. */
+  original?: string;
   /** Staff username, on messages from the team. */
   by?: string;
   /** Page the visitor was on when they sent it. */
@@ -29,6 +31,8 @@ export type ChatMessage = {
    */
   kind?: 'closed' | 'booking' | 'booking_request' | 'booking_confirmed' | 'booking_cancelled';
   booking?: { date: string; time: string; service?: string };
+  /** With 'booking_request' from the "team is offline" form: everything the visitor filled in. */
+  details?: ChatProfile & { message?: string };
 };
 export type ChatProfile = { name: string; phone: string; email: string; clinic: string };
 
