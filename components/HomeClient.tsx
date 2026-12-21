@@ -140,7 +140,7 @@ export default function HomeClient() {
     <div className="nz-home">
       {/* Hero: full-bleed photo with the copy over a tinted side */}
       <section ref={heroRef} className="nz-hero nz-hero-full">
-        <img className="nz-hero-bg" src="/images/slider/1.jpg" alt="" fetchPriority="high" />
+        <img className="nz-hero-bg" src="/newhero/hero.jpg" alt="" fetchPriority="high" />
         <div className="nz-hero-shade" aria-hidden="true" />
         <div className="nz-container nz-hero-inner">
           <div className="nz-hero-copy">
