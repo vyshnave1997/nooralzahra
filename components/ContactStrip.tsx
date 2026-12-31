@@ -3,7 +3,7 @@
 import { clinicsData } from '@/data/clinics';
 import { useI18n } from './LanguageProvider';
 
-const EMAIL = 'care@nooralzahra.com';
+const EMAIL = 'care@nooralzahra.ae';
 
 /** Small section above the footer on every page: each clinic's contact details and the shared email. */
 export default function ContactStrip() {

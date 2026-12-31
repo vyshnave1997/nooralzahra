@@ -132,7 +132,7 @@ const en = {
     more: "Learn more",
   },
   clinics: {
-    title: "Our clinics",
+    title: "Our clinics in Dubai",
     intro: "Three clinics across Dubai. Every one offers dentistry, a GP and blood tests, seven days a week.",
     main: "Main clinic",
     openingSoon: "Opening soon",
@@ -156,6 +156,8 @@ const en = {
     hours: 'Every day, 10:00 AM – 10:30 PM',
     rights: 'Noor Alzahra Clinic. All rights reserved.',
     allClinics: "See all 3 clinics",
+    faq: 'FAQ',
+    blog: 'Blog',
   },
   booking: {
     title: 'Book your appointment',

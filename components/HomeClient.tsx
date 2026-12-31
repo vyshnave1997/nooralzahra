@@ -16,10 +16,10 @@ const TEAM: { slug: string; name: string; img: string; gap: number; role: 'found
   { slug: 'dr-almass-ahamed', name: 'Dr. Almass Ahamed', img: '/images/DOC/dr-almass-ahamed.webp', role: 'gp', gap: 0.043 },
   { slug: 'dr-beema-thasneem', name: 'Dr. Beema Thasneem', img: '/images/DOC/Dr.-Beema-Thasneem.webp', role: 'general', gap: 0.033 },
   { slug: 'dr-henna-km', name: 'Dr. Henna KM', img: '/images/DOC/Dr-Henna-KM.webp', role: 'general', gap: 0.023 },
-  { slug: 'dr-ajisa', name: 'Dr. Ajisa', img: '/images/DOC/Dr.Ajisa.webp', role: 'general', gap: 0 },
+  { slug: 'dr-ajisa', name: 'Dr. Ajisa', img: '/images/DOC/dr-ajisa.webp', role: 'general', gap: 0 },
   { slug: 'dr-venkata-amitha', name: 'Dr. Venkata Amitha', img: '/images/DOC/Dr.Venkata-Amitha.webp', role: 'general', gap: 0.037 },
   { slug: 'dr-sreelekshmi-s', name: 'Dr. Sreelekshmi S.', img: '/images/DOC/Dr.Sreelekshmi.webp', role: 'general', gap: 0.021 },
-  { slug: 'dr-asifa-naureen-pk', name: 'Dr. Asifa Naureen PK', img: '/images/DOC/Dr-Asifa-naureen-pk', role: 'general', gap: 0.034 },
+  { slug: 'dr-asifa-naureen-pk', name: 'Dr. Asifa Naureen PK', img: '/images/DOC/dr-asifa-naureen-pk.webp', role: 'general', gap: 0.034 },
 ];
 
 /** Quick links under the hero buttons. */
@@ -45,9 +45,7 @@ function RotatingWords({ words }: { words: readonly string[] }) {
     <span className="nz-accent nz-rotator">
       <span className="nz-sr-only">{words[0]}</span>
       {words.map((word, i) => (
-        <span key={word} className={i === active ? 'nz-rot-word is-active' : 'nz-rot-word'} aria-hidden="true">
-          {word}
-        </span>
+        <span key={word} className={i === active ? 'nz-rot-word is-active' : 'nz-rot-word'} aria-hidden="true" data-word={word} />
       ))}
     </span>
   );
@@ -102,7 +100,7 @@ function TeamStack() {
       {TEAM.map((d, i) => (
         <li key={d.slug} className="nz-stack-item" style={{ '--i': i } as CSSProperties}>
           <article className="nz-stack-card">
-            <div className="nz-stack-photo"><img src={d.img} alt="" loading="lazy" style={{ '--gap': d.gap } as CSSProperties} /></div>
+            <div className="nz-stack-photo"><img src={d.img} alt={d.name} loading="lazy" style={{ '--gap': d.gap } as CSSProperties} /></div>
             <div className="nz-stack-body">
               <span className="nz-stack-num" dir="ltr">{String(i + 1).padStart(2, '0')} / {String(TEAM.length).padStart(2, '0')}</span>
               <span className="nz-stack-role">{t.team.roles[d.role]}</span>
@@ -123,7 +121,7 @@ export default function HomeClient() {
   const { t } = useI18n();
   const heroRef = useRef<HTMLElement>(null);
 
-  // On phones the Instagram and TikTok buttons stay hidden (chat and WhatsApp always show) until 80% of the hero has been scrolled past (measured below the sticky header).
+  // On phones the Instagram, Facebook and TikTok buttons stay hidden (chat and WhatsApp always show) until 80% of the hero has been scrolled past (measured below the sticky header).
   useEffect(() => {
     const hero = heroRef.current;
     if (!hero) return;
@@ -140,12 +138,12 @@ export default function HomeClient() {
     <div className="nz-home">
       {/* Hero: full-bleed photo with the copy over a tinted side */}
       <section ref={heroRef} className="nz-hero nz-hero-full">
-        <img className="nz-hero-bg" src="/newhero/hero.jpg" alt="" fetchPriority="high" />
+        <img className="nz-hero-bg" src="/newhero/hero-1536.webp" srcSet="/newhero/hero-800.webp 800w, /newhero/hero-1536.webp 1536w" sizes="100vw" alt="" fetchPriority="high" />
         <div className="nz-hero-shade" aria-hidden="true" />
         <div className="nz-container nz-hero-inner">
           <div className="nz-hero-copy">
             <h1 className="nz-display">
-              <span className="nz-eyebrow">{t.hero.eyebrow}</span>
+              <span className="nz-eyebrow">{t.hero.eyebrow}</span>{' '}
               {t.hero.title} <RotatingWords words={t.hero.titleAccents} />
             </h1>
             <p className="nz-lead">{t.hero.lead}</p>
@@ -172,8 +170,8 @@ export default function HomeClient() {
       <section className="nz-section">
         <div className="nz-container nz-split">
           <div className="nz-about-media">
-            <div className="nz-arch"><img src="/images/misc/p1.webp" alt="" /></div>
-            <div className="nz-arch nz-arch-offset"><img src="/images/misc/p2.webp" alt="" /></div>
+            <div className="nz-arch"><img src="/images/misc/p1-800.webp" alt="" loading="lazy" /></div>
+            <div className="nz-arch nz-arch-offset"><img src="/images/misc/p2-800.webp" alt="" loading="lazy" /></div>
           </div>
           <div className="nz-measure">
             <h2 className="nz-h2">{t.about.title}</h2>
@@ -216,7 +214,7 @@ export default function HomeClient() {
         <div className="nz-container nz-why">
           <div>
             <h2 className="nz-h2">{t.why.title}</h2>
-            <div className="nz-arch nz-arch-small"><img src="/images/misc/p3.webp" alt="" loading="lazy" /></div>
+            <div className="nz-arch nz-arch-small"><img src="/images/misc/p3-800.webp" alt="" loading="lazy" /></div>
           </div>
           <dl className="nz-why-grid">
             {t.why.items.map((it) => (

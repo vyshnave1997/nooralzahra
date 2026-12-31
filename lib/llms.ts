@@ -1,6 +1,7 @@
 import { clinicsData } from '@/data/clinics';
 import { dentistsData, doctorSlug } from '@/data/dentists';
 import { servicesData } from '@/data/services';
+import { TREATMENT_GUIDES } from '@/data/treatment-guides';
 import en from '@/lib/i18n/en';
 import { AREAS_SERVED, DEFAULT_DESCRIPTION, EMAIL, HOURS_TEXT, PHONE, SITE_NAME, SITE_URL, WHATSAPP } from '@/lib/seo';
 
@@ -32,11 +33,11 @@ function facts() {
       .filter((c) => c.address || c.area.en)
       .map((c) =>
         c.address
-          ? `- ${c.name} (${c.area.en}): ${c.address}. Phone ${c.phone}.${c.mapUrl ? ` Map: ${c.mapUrl}` : ''}`
+          ? `- ${c.name} (${c.area.en}): ${c.address}. Phone ${c.phone}.${c.mapUrl ? ` Map: ${c.mapUrl}` : ''}${c.page ? ` Details: ${u(`/branches/${c.id}`)}` : ''}`
           : `- ${c.name} (${c.area.en}): address coming soon. Phone ${c.phone}.`,
       ),
     ...(clinicsData.some((c) => c.openingSoon) ? [`- A further clinic is opening soon; see ${u('/branches')}.`] : []),
-    `- Areas served: ${AREAS_SERVED.join(', ')} and the rest of Dubai.`,
+    `- Areas served: ${AREAS_SERVED.join(', ')} and other parts of Dubai.`,
     '',
     '## Doctors',
     '',
@@ -68,7 +69,7 @@ export function llmsTxt() {
     `- [Our doctors](${u('/dentists')}): the dentists and GP, with qualifications and bios`,
     `- [About us](${u('/about')})`,
     `- [FAQ](${u('/faq')})`,
-    `- [Patient reviews](${u('/testimonials')})`,
+    `- [Blog and treatment guides](${u('/blog')})`,
     `- [Contact and booking](${u('/contact')})`,
     '',
     '## Optional',
@@ -83,7 +84,10 @@ export function llmsFullTxt() {
   out.push('## Frequently asked questions', '');
   for (const f of en.faq.items) out.push(`### ${f.q}`, '', f.a, '');
   for (const s of servicesData) {
-    out.push(`## ${s.title}`, '', `URL: ${u(`/services/${s.slug}`)}`, '', s.heroDescription, '', s.aboutDescription, '');
+    out.push(`## ${s.title}`, '', `URL: ${u(`/services/${s.slug}`)}`, '', TREATMENT_GUIDES[s.slug].answer, '', s.aboutDescription, '');
+    const g = TREATMENT_GUIDES[s.slug];
+    out.push('Who it is for:', '', ...g.suits.map((x) => `- ${x}`), '', 'Limits and risks:', '', ...g.limits.map((x) => `- ${x}`), '', `${g.aftercareTitle || 'Aftercare'}:`, '', ...g.aftercare.map((x) => `- ${x}`), '');
+    if (g.sources.length) out.push('Sources:', '', ...g.sources.map((x) => `- ${x.label}: ${x.url}`), '');
     if (s.procedure.length) out.push('What happens:', '', ...s.procedure.map((p, i) => `${i + 1}. ${p}`), '');
     if (s.keyBenefits.length) out.push('Benefits:', '', ...s.keyBenefits.map((b) => `- ${b}`), '');
     for (const f of s.faqs) out.push(`**${f.question}** ${f.answer}`, '');

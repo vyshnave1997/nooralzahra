@@ -24,6 +24,15 @@ Public pages live in the `app/(site)/` route group (header, footer, widgets). `a
 
 **Never use `next/image`** — `next.config.ts` sets `images: { unoptimized: true }` and the entire codebase uses plain `<img>` tags. Keep this pattern.
 
+### SEO
+
+- `data/seo-pages.ts` is the keyword map: title, description, H1, breadcrumb, primary keyword and schema type per path. **Every public page needs an entry**; it feeds `metaFor(path)`, `pageLd(path)`, `PageHeader` and the sitemap. Don't give two pages the same primary keyword.
+- `lib/seo.ts` builds metadata and JSON-LD (linked by `@id`). FAQPage markup is on `/faq` only. No hreflang, because all languages share one URL.
+- `data/treatment-guides.ts` holds the medical text shown by `TreatmentGuide`. A dentist must review changes. Every service slug needs an entry.
+- `/branches/[slug]` exists for clinics with a `page` in `data/clinics.ts`.
+- `/testimonials` is noindex until verified reviews replace the sample quotes. Never add rating or review markup for unverified reviews.
+- Update `CONTENT_UPDATED` in `app/sitemap.ts` when page text changes.
+
 ### Static asset layer
 
 The site wraps a legacy jQuery-based HTML template. All CSS, JS, fonts, and images live under `/public` and are loaded via plain `<link>` / `<script>` tags in `app/layout.tsx`. Bootstrap, Owl Carousel, Magnific Popup, Swiper, WOW.js, and icofont are all bundled in `/public/js/plugins.js` — not npm packages.
@@ -52,7 +61,7 @@ Services with `category: 'medical'` (General Practitioner, Laboratory & Blood Te
 - Static route generation for `app/services/[slug]/page.tsx` (via `generateStaticParams`)
 - Per-service SEO metadata and page content
 
-**Important:** Adding a service requires updating `data/services.ts` AND manually adding the link to the hardcoded megamenu in `components/Header.tsx`. The megamenu is not auto-generated from `servicesData`.
+**Important:** Adding a service requires updating `data/services.ts`, `data/seo-pages.ts` and `data/treatment-guides.ts` AND manually adding the link to the hardcoded megamenu in `components/Header.tsx`. The megamenu is not auto-generated from `servicesData`.
 
 There are also hardcoded category-level pages at `app/services/{cosmetic-dentistry,general-dentistry,orthodontics,preventive-dentistry,restorative-dentistry,pediatric-dentistry}/page.tsx` — these are separate from the `[slug]` dynamic route.
 

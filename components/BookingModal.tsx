@@ -329,7 +329,7 @@ export default function BookingModal() {
               {/* Contact Info */}
               <div className="booking-contact-strip">
                 <span dir="ltr"><i className="icofont-phone me-1"></i> +971 56 296 8753</span>
-                <span><i className="icofont-email me-1"></i> care@nooralzahra.com</span>
+                <span><i className="icofont-email me-1"></i> care@nooralzahra.ae</span>
               </div>
             </form>
           )}

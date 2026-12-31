@@ -36,12 +36,12 @@ export const servicesData: ServiceData[] = [
     slug: "dental-implants",
     title: "Dental Implants",
     shortDescription: "Permanent and natural-looking solution for missing teeth.",
-    mainImage: "/images/services/Dental Implants.jpg",
-    quoteImage: "/images/misc/l3.webp",
+    mainImage: "/images/services/dental-implant-model.webp",
+    quoteImage: "/images/misc/l3-1200.webp",
     heroHeading: "Restore Your Smile with Permanent Dental Implants",
     heroDescription: "Regain the function and aesthetics of your natural teeth with our high-quality dental implants. At Noor Alzahra Clinic, we provide durable and life-changing solutions for missing teeth.",
     aboutHeading: "What are Dental Implants?",
-    aboutDescription: "Dental implants are titanium posts that act as artificial tooth roots, providing a strong foundation for fixed or removable replacement teeth. They are the gold standard for tooth replacement, offering unmatched stability and longevity.",
+    aboutDescription: "Dental implants are titanium posts that act as artificial tooth roots, providing a strong foundation for fixed or removable replacement teeth. They are a well-established way to replace teeth, offering good stability and a long life.",
     procedure: [
       "Initial Consultation & 3D Imaging",
       "Implant Placement Surgery",
@@ -55,9 +55,9 @@ export const servicesData: ServiceData[] = [
       "Restores full chewing power"
     ],
     whyChooseUs: [
-      "Experienced implantologists",
+      "Experienced dentists",
       "Use of premium, globally recognized implant brands",
-      "Pain-free procedures with local anesthesia",
+      "Treatment under local anesthesia",
       "Comprehensive post-operative support"
     ],
     testimonials: [
@@ -67,7 +67,7 @@ export const servicesData: ServiceData[] = [
     faqs: [
       {
         question: "How long do dental implants last?",
-        answer: "With proper care, dental implants can last a lifetime, making them a very cost-effective long-term solution."
+        answer: "With proper care, dental implants can last for many years. Regular check-ups, daily cleaning and not smoking help them last."
       },
       {
         question: "Is the implant procedure painful?",
@@ -82,8 +82,8 @@ export const servicesData: ServiceData[] = [
     slug: "orthodontics",
     title: "Orthodontics",
     shortDescription: "Braces and aligners to straighten your teeth and correct your bite.",
-    mainImage: "/images/services/Orthodontics.jpg",
-    quoteImage: "/images/services/Orthodontics.jpg",
+    mainImage: "/images/services/orthodontic-braces-model.webp",
+    quoteImage: "/images/services/orthodontic-braces-model.webp",
     heroHeading: "Achieve Perfect Alignment for a Healthier Smile",
     heroDescription: "Straighten your teeth and improve your oral health with our comprehensive orthodontic treatments. From traditional braces to modern clear aligners, we have the right solution for you.",
     aboutHeading: "What is Orthodontics?",
@@ -101,7 +101,7 @@ export const servicesData: ServiceData[] = [
       "Boosts long-term oral health and confidence"
     ],
     whyChooseUs: [
-      "Expert orthodontists for all ages",
+      "Treatment for children, teens and adults",
       "Variety of options including Metal, Ceramic, and Clear Aligners",
       "Flexible payment plans for orthodontic treatments",
       "Focus on both function and aesthetics"
@@ -128,8 +128,8 @@ export const servicesData: ServiceData[] = [
     slug: "pediatric-dentistry",
     title: "Pediatric Dentistry",
     shortDescription: "Gentle and personalized dental care for infants, children, and teens.",
-    mainImage: "/images/misc/l4.webp",
-    quoteImage: "/images/misc/l5.webp",
+    mainImage: "/images/misc/l4-1200.webp",
+    quoteImage: "/images/misc/l5-1200.webp",
     heroHeading: "Comprehensive Oral Care for Every Stage of Life",
     heroDescription: "We specialize in gentle, personalized dental care for infants, children, and teens. From a child’s first tooth to their teenage years, our goal is to create a comfortable, fun, and educational environment for every visit.",
     aboutHeading: "Why Choose Us for Your Child?",
@@ -142,7 +142,7 @@ export const servicesData: ServiceData[] = [
     ],
     keyBenefits: [
       "Kid-friendly and calming environment",
-      "Experienced pediatric dental professionals",
+      "Dentists experienced in treating children",
       "Focus on building lifelong healthy habits",
       "Safe sedation options for anxious children"
     ],
@@ -153,7 +153,6 @@ export const servicesData: ServiceData[] = [
       "Flexible scheduling for busy families"
     ],
     testimonials: [
-      { quote: "Dr. Sarah and her team are amazing with kids! My son actually looks forward to his check-ups now.", name: "Jessica M." },
       { quote: "The entire office is kid-friendly and welcoming. They made my daughter feel comfortable throughout.", name: "David K." }
     ],
     faqs: [
@@ -175,7 +174,7 @@ export const servicesData: ServiceData[] = [
     title: "Hollywood Smile",
     shortDescription: "Premium veneers and smile design for a perfect, red-carpet ready look.",
     mainImage: "/images/services/Hollywood-Smile-Noor-Alzahra-1.webp",
-    quoteImage: "/images/misc/l3.webp",
+    quoteImage: "/images/misc/l3-1200.webp",
     heroHeading: "Transform Your Smile with Confidence and Glamour",
     heroDescription: "Looking for a radiant, flawless smile that lights up every room? At Noor Alzahra Dental Clinic, our Hollywood Smile makeover in Dubai combines advanced cosmetic dentistry techniques with expert precision to give you a smile worthy of the stars.",
     aboutHeading: "What is a Hollywood Smile?",
@@ -238,7 +237,7 @@ export const servicesData: ServiceData[] = [
     title: "Teeth Whitening",
     shortDescription: "Safe and effective professional whitening for a brighter, whiter smile.",
     mainImage: "/images/services/Teeth-Whitening-Noor-Alzahra.webp",
-    quoteImage: "/images/misc/s3.webp",
+    quoteImage: "/images/misc/s3-800.webp",
     heroHeading: "Achieve a Dazzling, Brighter Smile Instantly",
     heroDescription: "Regain your confidence with our professional teeth whitening services at Noor Alzahra Dental Clinic. We offer safe, fast, and highly effective whitening solutions to remove stubborn stains and give you a brilliant smile.",
     aboutHeading: "What is Professional Teeth Whitening?",
@@ -259,7 +258,7 @@ export const servicesData: ServiceData[] = [
       "Use of advanced, enamel-safe whitening agents",
       "Treatment performed by experienced dental professionals",
       "Quick procedures taking less than an hour",
-      "Comfortable environment with guaranteed results"
+      "Comfortable environment"
     ],
     testimonials: [
       { quote: "The team took the time to listen to what I wanted and made it happen. My whitening results were incredible, and I get compliments all the time.", name: "Darren K." },
@@ -269,7 +268,7 @@ export const servicesData: ServiceData[] = [
     faqs: [
       {
         question: "Is teeth whitening safe for my enamel?",
-        answer: "Yes, professional teeth whitening is completely safe when performed by a dentist. We use approved gels that protect your enamel."
+        answer: "For most adults with healthy teeth and gums, whitening is safe when it is done by a dentist. Your dentist will check your teeth first and protect your gums during treatment."
       },
       {
         question: "How long do the whitening results last?",
@@ -289,7 +288,7 @@ export const servicesData: ServiceData[] = [
     title: "Scaling & Polishing",
     shortDescription: "Professional cleaning to remove plaque and keep your gums healthy.",
     mainImage: "/images/services/Scaling-and-Polishing-Noor-Alzahra.webp",
-    quoteImage: "/images/misc/p3.webp",
+    quoteImage: "/images/misc/p3-800.webp",
     heroHeading: "Refresh Your Smile with Professional Dental Cleaning",
     heroDescription: "Maintain optimal oral health and keep your smile fresh. Our professional scaling and polishing treatment removes hardened plaque and tartar, preventing gum disease and tooth decay.",
     aboutHeading: "What is Scaling & Polishing?",
@@ -338,11 +337,11 @@ export const servicesData: ServiceData[] = [
     id: "5",
     slug: "root-canal-treatment",
     title: "Root Canal Treatment",
-    shortDescription: "Painless therapy to save infected teeth and relieve dental discomfort.",
-    mainImage: "/images/services/Root-Canal-Treatment-Noor-Alzahra.webp",
-    quoteImage: "/images/misc/s2.webp",
+    shortDescription: "Treatment to save an infected tooth and relieve the pain.",
+    mainImage: "/images/services/Root-Canal-Treatment-Noor-Alzahra-1200.webp",
+    quoteImage: "/images/misc/s2-800.webp",
     heroHeading: "Save Your Natural Tooth with Painless Root Canal Therapy",
-    heroDescription: "Suffering from severe toothache? Our expert endodontic team provides gentle, effective root canal treatments to eliminate infection, relieve pain, and save your natural tooth from extraction.",
+    heroDescription: "Suffering from severe toothache? Our dentists provide gentle, effective root canal treatments to eliminate infection, relieve pain, and save your natural tooth from extraction.",
     aboutHeading: "What is a Root Canal Treatment?",
     aboutDescription: "Root canal treatment is a procedure used to repair and save a tooth that is badly decayed or infected. It involves removing the damaged area of the tooth (the pulp), cleaning and disinfecting it, and then filling and sealing it to prevent future infections.",
     procedure: [
@@ -358,7 +357,7 @@ export const servicesData: ServiceData[] = [
       "Highly successful and long-lasting results"
     ],
     whyChooseUs: [
-      "Highly experienced endodontists",
+      "Dentists experienced in root canal treatment",
       "Use of advanced rotary endodontics for precision",
       "Painless procedure techniques",
       "Follow-up care to ensure proper healing"
@@ -391,9 +390,9 @@ export const servicesData: ServiceData[] = [
     title: "Crowns & Bridges",
     shortDescription: "Durable and natural-looking restorations to replace missing teeth.",
     mainImage: "/images/services/Crowns-Bridges-Noor-Alzahra.webp",
-    quoteImage: "/images/l3.webp",
+    quoteImage: "/images/misc/l3-1200.webp",
     heroHeading: "Restore Your Smile's Strength and Beauty",
-    heroDescription: "Whether you have a damaged tooth or are missing one or more teeth, our custom-crafted dental crowns and bridges offer a permanent, natural-looking solution to restore the function and aesthetics of your smile.",
+    heroDescription: "Whether you have a damaged tooth or are missing one or more teeth, our custom-crafted dental crowns and bridges offer a long-lasting, natural-looking solution to restore the function and aesthetics of your smile.",
     aboutHeading: "What are Crowns & Bridges?",
     aboutDescription: "A crown is a custom-made 'cap' placed over a damaged or weakened tooth to restore its shape, size, and strength. A bridge is used to replace one or more missing teeth by anchoring an artificial tooth to the adjacent natural teeth or implants.",
     procedure: [
@@ -442,7 +441,7 @@ export const servicesData: ServiceData[] = [
     title: "Tooth Filling",
     shortDescription: "High-quality composite fillings to restore and protect your teeth.",
     mainImage: "/images/services/Tooth-Filling-Noor-Alzahra.webp",
-    quoteImage: "/images/misc/l3.webp",
+    quoteImage: "/images/misc/l3-1200.webp",
     heroHeading: "Restore Your Teeth with Seamless, Durable Fillings",
     heroDescription: "Stop cavities in their tracks and restore the strength of your teeth. At Noor Alzahra Dental Clinic, we provide tooth-colored composite fillings that blend perfectly with your natural teeth.",
     aboutHeading: "What is a Tooth Filling?",
@@ -493,7 +492,7 @@ export const servicesData: ServiceData[] = [
     title: "Tooth Extraction",
     shortDescription: "Gentle and safe extraction of damaged or problematic teeth.",
     mainImage: "/images/services/Tooth-Extraction-Noor-Alzahra.webp",
-    quoteImage: "/images/misc/p2.webp",
+    quoteImage: "/images/misc/p2-800.webp",
     heroHeading: "Safe, Gentle, and Pain-Free Tooth Extractions",
     heroDescription: "When a tooth is beyond repair, severely infected, or causing crowding, extraction may be necessary. Our experienced team ensures that the procedure is as smooth, safe, and comfortable as possible.",
     aboutHeading: "What is a Tooth Extraction?",
@@ -510,7 +509,7 @@ export const servicesData: ServiceData[] = [
       "Quick procedure with guided recovery"
     ],
     whyChooseUs: [
-      "Highly experienced oral surgeons",
+      "Dentists experienced in extractions",
       "Painless procedures with modern anesthetics",
       "Strict sterilization and safety protocols",
       "Comprehensive post-extraction care"
@@ -536,13 +535,13 @@ export const servicesData: ServiceData[] = [
     id: "11",
     slug: "wisdom-tooth-removal",
     title: "Wisdom Tooth Removal",
-    shortDescription: "Specialized extraction for impacted or painful wisdom teeth.",
-    mainImage: "/images/misc/p1.webp",
-    quoteImage: "/images/misc/p2.webp",
+    shortDescription: "Safe removal of impacted or painful wisdom teeth.",
+    mainImage: "/images/misc/p1-800.webp",
+    quoteImage: "/images/misc/p2-800.webp",
     heroHeading: "Expert Care for Pain-Free Wisdom Tooth Extraction",
-    heroDescription: "Wisdom teeth can often cause pain, crowding, or infection. Our specialized oral surgery team provides safe and gentle removal of impacted or problematic wisdom teeth.",
+    heroDescription: "Wisdom teeth can often cause pain, crowding, or infection. Our dentists provide safe and gentle removal of impacted or problematic wisdom teeth.",
     aboutHeading: "Why Wisdom Tooth Removal?",
-    aboutDescription: "Wisdom teeth often don't have enough space to emerge properly. This can lead to them becoming 'impacted', causing significant pain and damage to surrounding teeth. Removing them early can prevent future complications.",
+    aboutDescription: "Wisdom teeth often don't have enough space to emerge properly. This can lead to them becoming 'impacted', causing significant pain and damage to surrounding teeth. A wisdom tooth that is healthy and causes no problems often doesn’t need to be removed; the dentist will advise you after an X-ray.",
     procedure: [
       "Digital X-ray & Surgical Planning",
       "Surgical Extraction under Anesthesia",
@@ -552,12 +551,12 @@ export const servicesData: ServiceData[] = [
       "Eliminates chronic jaw pain and pressure",
       "Prevents damage to adjacent molars",
       "Reduces the risk of gum infection (pericoronitis)",
-      "Prevents future crowding of teeth"
+      "Removes a source of repeated infection or decay"
     ],
     whyChooseUs: [
       "Advanced surgical techniques",
       "Comfort-focused approach to oral surgery",
-      "Experienced surgical specialists",
+      "Dentists experienced in extractions",
       "Detailed recovery guidance"
     ],
     testimonials: [
@@ -583,7 +582,7 @@ export const servicesData: ServiceData[] = [
     title: "Dentures",
     shortDescription: "Custom-made removable appliances to replace missing teeth and tissue.",
     mainImage: "/images/services/Dentures-Noor-Alzahra.webp",
-    quoteImage: "/images/misc/l4.webp",
+    quoteImage: "/images/misc/l4-1200.webp",
     heroHeading: "Restore Your Smile with Comfortable, Custom Dentures",
     heroDescription: "Regain your smile and the ability to eat and speak with confidence. We provide high-quality, natural-looking dentures tailored to fit your mouth perfectly.",
     aboutHeading: "What are Modern Dentures?",
@@ -628,8 +627,8 @@ export const servicesData: ServiceData[] = [
     slug: "general-practitioner",
     title: "General Practitioner (GP)",
     shortDescription: "Family doctor consultations for adults and children at every Noor Alzahra clinic.",
-    mainImage: "/images/clinic/2.jpg",
-    quoteImage: "/images/clinic/4.jpg",
+    mainImage: "/images/clinic/noor-alzahra-waiting-area.webp",
+    quoteImage: "/images/clinic/noor-alzahra-dental-treatment-room.webp",
     heroHeading: "A Family Doctor at Every Noor Alzahra Clinic",
     heroDescription: "See a General Practitioner for everyday illnesses, check-ups and ongoing health concerns. Our GPs are available at all of our clinics, seven days a week, and can arrange blood tests in the same visit.",
     aboutHeading: "What does a GP do?",
@@ -679,8 +678,8 @@ export const servicesData: ServiceData[] = [
     slug: "laboratory",
     title: "Laboratory & Blood Tests",
     shortDescription: "Blood tests and health check packages, with samples taken at every clinic.",
-    mainImage: "/images/clinic/4.jpg",
-    quoteImage: "/images/clinic/2.jpg",
+    mainImage: "/images/clinic/noor-alzahra-dental-treatment-room.webp",
+    quoteImage: "/images/clinic/noor-alzahra-waiting-area.webp",
     heroHeading: "Blood Tests and Laboratory Services Close to You",
     heroDescription: "Get routine and specialised blood tests at any Noor Alzahra clinic. Samples are taken by trained staff, and a doctor can explain your results.",
     aboutHeading: "Which tests can I do?",

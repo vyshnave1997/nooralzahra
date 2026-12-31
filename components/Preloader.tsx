@@ -18,8 +18,8 @@ export default function Preloader() {
       setShow(false);
     };
 
-    // Hide after delay (simulating page transition/loading)
-    const timeout = setTimeout(hidePreloader, 1000);
+    // Just long enough for ScriptHandler's first pass (100 ms). A longer cover only delays the page.
+    const timeout = setTimeout(hidePreloader, 300);
 
     return () => clearTimeout(timeout);
   }, [pathname]);

@@ -14,7 +14,7 @@ export default function ClinicsPage() {
           <nav className="nz-crumb" aria-label="Breadcrumb">
             <Link href="/">{t.nav.home}</Link>
             <span aria-hidden="true">/</span>
-            <span>{t.clinics.title}</span>
+            <span>{t.nav.clinics}</span>
           </nav>
           <h1 className="nz-display nz-display-page">{t.clinics.title}</h1>
           <p className="nz-lead">{t.clinics.intro}</p>

@@ -1,33 +1,23 @@
 import Link from 'next/link';
+import FaqList from '@/components/FaqList';
 import JsonLd from '@/components/JsonLd';
-import { breadcrumbLd, pageMeta } from '@/lib/seo';
+import PageHeader from '@/components/PageHeader';
+import { metaFor, pageLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/services/preventive-dentistry",
-  title: "Preventive Dentistry in Dubai: Cleaning & Check-ups",
-  description: "Prevent cavities and gum disease with regular check-ups, scaling and polishing, fluoride and sealants at Noor Alzahra Dental Clinic, Dubai.",
-  keywords: ["preventive dentistry Dubai","teeth cleaning Dubai","scaling and polishing Dubai"],
-});
+export const metadata = metaFor('/services/preventive-dentistry');
+
+const FAQS = [
+  { question: 'What is preventive dentistry?', answer: 'It is the care that helps stop decay and gum disease before they start: regular check-ups, professional cleaning, fluoride, sealants and good daily habits at home.' },
+  { question: 'What does fluoride do?', answer: 'Fluoride strengthens tooth enamel and helps prevent decay. It is in most toothpastes, and a dentist can also apply it to the teeth.' },
+  { question: 'How do dental sealants work?', answer: 'A sealant is a thin protective coating on the chewing surfaces of the back teeth. It keeps food and bacteria out of the grooves where decay often starts.' },
+  { question: 'Is preventive dentistry only for children?', answer: 'No. Children benefit from sealants and early advice, but adults need regular check-ups and cleaning too, because gum disease becomes more common with age.' },
+];
 
 export default function PreventiveDentistry() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }, { name: 'Preventive dentistry', path: '/services/preventive-dentistry' }])} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">Preventive Dentistry</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/services">Services</Link></li>
-                <li className="active">Preventive Dentistry</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={pageLd('/services/preventive-dentistry')} />
+      <PageHeader path="/services/preventive-dentistry" />
 
       <section>
         <div className="container">
@@ -36,13 +26,13 @@ export default function PreventiveDentistry() {
               <div className="row g-4">
                 <div className="col-lg-6">
                   <div className="relative rounded-1 overflow-hidden wow zoomIn">
-                    <img src="/images/misc/p1.webp" className="w-100 wow scaleIn" alt="" />
+                    <img src="/images/misc/p1-800.webp" width={800} height={1080} className="w-100 wow scaleIn" alt="" />
                     <div className="de-overlay-gradient-color h-50 top-50"></div>
                   </div>
                 </div>
                 <div className="col-lg-6" data-wow-delay=".3s">
                   <div className="relative rounded-1 overflow-hidden wow zoomIn">
-                    <img src="/images/misc/p2.webp" className="w-100 wow scaleIn" alt="" />
+                    <img src="/images/misc/p2-800.webp" width={800} height={1080} className="w-100 wow scaleIn" alt="" />
                     <div className="de-overlay-gradient-color h-50 top-50"></div>
                   </div>
                 </div>
@@ -52,7 +42,7 @@ export default function PreventiveDentistry() {
               <div className="ps-lg-3">
                 <div className="subtitle id-color wow fadeInUp" data-wow-delay=".2s">Preventive Dentistry</div>
                 <h2 className="wow fadeInUp" data-wow-delay=".4s">Building Healthy Smiles That Last a Lifetime</h2>
-                <p className="mb-0 wow fadeInUp" data-wow-delay=".6s">We believe the best dental care begins with prevention. Preventive dentistry helps children avoid dental problems before they start, ensuring strong, healthy teeth and good habits that last into adulthood. Our goal is to make every visit positive, educational, and supportive for both kids and parents.</p>
+                <p className="mb-0 wow fadeInUp" data-wow-delay=".6s">We believe the best dental care begins with prevention. Preventive dentistry helps children and adults avoid dental problems before they start, with regular check-ups, cleaning, fluoride and good habits at home. Our goal is to make every visit positive, educational, and supportive for the whole family.</p>
               </div>
             </div>
           </div>
@@ -72,7 +62,7 @@ export default function PreventiveDentistry() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Kid-Friendly Environment</h5>
@@ -84,11 +74,11 @@ export default function PreventiveDentistry() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
-                      <h5>Experienced Pediatric Dentists</h5>
-                      <p className="mb-0">Our team has advanced training in caring for children, using gentle techniques.</p>
+                      <h5>Experienced with Children</h5>
+                      <p className="mb-0">Our team is experienced in caring for children, using gentle techniques.</p>
                     </div>
                   </div>
                 </div>
@@ -96,7 +86,7 @@ export default function PreventiveDentistry() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Preventive Focus</h5>
@@ -108,7 +98,7 @@ export default function PreventiveDentistry() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Modern Technology</h5>
@@ -120,7 +110,7 @@ export default function PreventiveDentistry() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Parent &amp; Patient Education</h5>
@@ -132,7 +122,7 @@ export default function PreventiveDentistry() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Flexible Scheduling</h5>
@@ -159,7 +149,7 @@ export default function PreventiveDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Routine Exams &amp; Cleanings</h4>
+                  <h4><Link href="/services/scaling-polishing">Routine Exams &amp; Cleanings</Link></h4>
                   <p className="mb-0">Maintain a healthy smile with regular checkups and cleanings that remove plaque and detect early issues.</p>
                 </div>
               </div>
@@ -218,7 +208,7 @@ export default function PreventiveDentistry() {
           <div className="container">
             <div className="row">
               <div className="col-lg-6 position-lg-absolute left-half h-100">
-                <div className="image" style={{ backgroundImage: 'url(/images/misc/s2.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
+                <div className="image" style={{ backgroundImage: 'url(/images/misc/s2-800.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
               </div>
               <div className="col-lg-5 offset-lg-7">
                 <div className="py-5 my-5">
@@ -264,37 +254,7 @@ export default function PreventiveDentistry() {
 
             <div className="col-lg-7">
               <div className="accordion s2 wow fadeInUp">
-                <div className="accordion-section">
-                  <div className="accordion-section-title" data-tab="#accordion-a1">
-                    How often should I visit the dentist?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a1">It’s recommended to see your dentist every 6 months for a routine check-up and cleaning, unless advised otherwise.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a2">
-                    What should I do in a dental emergency?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a2">
-                    Call our office immediately. We offer same-day emergency care for issues like severe pain, broken teeth, or swelling.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a3">
-                    Do you offer services for kids?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a3">
-                    Absolutely! We provide gentle, friendly pediatric dental care for children of all ages.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a4">
-                    What are my options for replacing missing teeth?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a4">
-                    We offer dental implants, bridges, and dentures depending on your needs and preferences.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a5">
-                    Is teeth whitening safe?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a5">
-                    Yes, when performed by a dental professional, teeth whitening is safe and effective with long-lasting results.
-                  </div>
-                </div>
+                <FaqList items={FAQS} />
               </div>
             </div>
           </div>

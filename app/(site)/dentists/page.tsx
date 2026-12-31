@@ -1,36 +1,18 @@
-import Link from 'next/link';
 import ExpandableBio from '@/components/ExpandableBio';
 import JsonLd from '@/components/JsonLd';
+import PageHeader from '@/components/PageHeader';
 import { dentistsData } from '@/data/dentists';
-import { breadcrumbLd, pageMeta, teamLd } from '@/lib/seo';
+import { metaFor, pageLd, teamLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/dentists",
-  title: "Our Doctors: Dentists & GP in Dubai",
-  description: "Meet the Noor Alzahra dental team in Dubai: experienced general, cosmetic and restorative dentists and a general practitioner (GP), speaking English, Arabic, Hindi and Malayalam.",
-  keywords: ["dentists in Dubai","cosmetic dentist Dubai","general dentist Dubai","female dentist Dubai","female doctor Dubai","prosthodontist Dubai","GP Dubai Internet City","dentist Dubai Internet City"],
-});
+export const metadata = metaFor('/dentists');
 
 export default function Dentists() {
   const dentists = dentistsData;
 
   return (
     <>
-      <JsonLd data={[teamLd(dentistsData), breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Our doctors', path: '/dentists' }])]} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">Our Team</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li className="active">Our Team</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={pageLd('/dentists', { mainEntity: teamLd(dentistsData) })} />
+      <PageHeader path="/dentists" />
 
       <section>
         <div className="container">
@@ -48,26 +30,26 @@ export default function Dentists() {
                   </div>
                   <div className="row g-0 align-items-center">
                     <div className="col-md-4">
-                      <img src={doc.image} className="w-100 rounded" alt={doc.name} />
+                      <img src={doc.image} className="w-100 rounded" alt={`${doc.name}, ${doc.role}`} loading={doc.id > 1 ? 'lazy' : undefined} />
                     </div>
                     <div className="col-md-8">
                       <div className="h-100 p-40">
-                        <h3 className="mb-0">{doc.name}</h3>
+                        <h2 className="mb-0 fs-32">{doc.name}</h2>
                         <p className="id-color">{doc.role}</p>
 
-                        <h4>Qualification</h4>
+                        <h3 className="fs-20">Qualification</h3>
                         <p>{doc.qualification}</p>
 
                         {doc.bio && (
                           <div className="mb-4">
-                            <h4>About</h4>
+                            <h3 className="fs-20">About</h3>
                             <ExpandableBio bio={doc.bio} />
                           </div>
                         )}
 
                         {doc.certifications.length > 0 && (
                           <>
-                            <h4>{doc.listTitle || 'Certifications'}</h4>
+                            <h3 className="fs-20">{doc.listTitle || 'Certifications'}</h3>
                             <ul className="ul-check">
                               {doc.certifications.map((cert, index) => (
                                 <li key={index}>{cert}</li>
@@ -78,7 +60,7 @@ export default function Dentists() {
 
                         {doc.awards.length > 0 && (
                           <>
-                            <h4>Awards</h4>
+                            <h3 className="fs-20">Awards</h3>
                             <ul className="ul-check">
                               {doc.awards.map((award, index) => (
                                 <li key={index}>{award}</li>
@@ -87,11 +69,6 @@ export default function Dentists() {
                           </>
                         )}
 
-                        <div className="sc-icons mt-4">
-                          <Link href="#"><i className="fa-brands fa-facebook-f"></i></Link>
-                          <Link href="#"><i className="fa-brands fa-x-twitter"></i></Link>
-                          <Link href="#"><i className="fa-brands fa-youtube"></i></Link>
-                        </div>
 
                       </div>
                     </div>

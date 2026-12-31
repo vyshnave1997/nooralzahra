@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     const mailOptions = {
       from: `"${name}" <${process.env.SMTP_USER}>`, // Send from the authenticated user
       replyTo: email, // Set the sender's email as the reply-to address
-      to: process.env.CONTACT_EMAIL || 'care@nooralzahra.com', // Who should receive this email
+      to: process.env.CONTACT_EMAIL || 'care@nooralzahra.ae', // Who should receive this email
       subject: subjectTitle,
       text: `
         Name: ${name}

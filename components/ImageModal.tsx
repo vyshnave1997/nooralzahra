@@ -42,8 +42,8 @@ const ImageModal = () => {
         </button>
         <div className="image-modal-body">
           <img 
-            src="/images/popup/pop.png" 
-            alt="Noor Alzahra Promotion" 
+            src="/images/popup/pop.webp" 
+            alt="Noor Alzahra promotion" 
             className="img-fluid"
           />
         </div>

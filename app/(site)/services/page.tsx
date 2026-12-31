@@ -1,34 +1,19 @@
 import Link from 'next/link';
 import JsonLd from '@/components/JsonLd';
+import PageHeader from '@/components/PageHeader';
+import { SEO_PAGES } from '@/data/seo-pages';
 import { servicesData } from '@/data/services';
-import { breadcrumbLd, pageMeta } from '@/lib/seo';
+import { metaFor, pageLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/services",
-  title: "Dental & Medical Services in Dubai",
-  description: "Hollywood smile, veneers, whitening, implants, braces and aligners, root canal, crowns, fillings, extractions, children’s dentistry, plus a GP and blood tests, at Noor Alzahra in Dubai.",
-  keywords: ["dental services Dubai","dental treatments Dubai","dental clinic services Deira"],
-});
+export const metadata = metaFor('/services');
+
+const CATEGORIES = ['general-dentistry', 'preventive-dentistry', 'restorative-dentistry', 'cosmetic-dentistry', 'orthodontics', 'pediatric-dentistry'];
 
 export default function Services() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }])} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">Our Services</h1>
-              <h2 className="wow fadeInUp" data-wow-delay=".2s">Complete Care for Every Smile</h2>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li className="active">Our Services</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={pageLd('/services')} />
+      <PageHeader path="/services" subtitle="Complete Care for Every Smile" />
       
       <section>
         <div className="container">
@@ -41,13 +26,13 @@ export default function Services() {
                       <img 
                         src={service.mainImage} 
                         className="w-100 h-100 object-fit-cover wow scaleIn" 
-                        alt={service.title} 
+                        alt="" loading={index > 3 ? 'lazy' : undefined}
                         style={{ objectFit: 'cover' }}
                       />
                     </div>
                     <div className="p-40 flex-grow-1 d-flex flex-column">
                       <div className="relative wow fadeInUp mt-2 flex-grow-1">
-                        <h4>{service.title}</h4>
+                        <h3 className="fs-24">{service.title}</h3>
                         <p className="fs-14 line-height-1-5 mb-0 text-wrap break-words">{service.shortDescription}</p>
                       </div>
                       <div className="mt-4 wow fadeInUp">
@@ -61,6 +46,17 @@ export default function Services() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="bg-light">
+        <div className="container">
+          <h2>Browse by type of care</h2>
+          <ul className="ul-check cols-2">
+            {CATEGORIES.map((c) => (
+              <li key={c}><Link href={`/services/${c}`}>{SEO_PAGES[`/services/${c}`].crumb}</Link></li>
+            ))}
+          </ul>
         </div>
       </section>
     </>

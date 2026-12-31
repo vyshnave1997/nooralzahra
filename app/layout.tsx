@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
-import { DEFAULT_DESCRIPTION, OG_IMAGE, SITE_KEYWORDS, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { DEFAULT_DESCRIPTION, OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo";
 import LanguageProvider, { languageBootScript } from "@/components/LanguageProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Noor Alzahra Dental Clinic Dubai | Dentist & GP in Deira, Al Fahidi & Dubai Internet City',
-    template: '%s | Noor Alzahra Dental Clinic Dubai',
+    default: 'Noor Alzahra Dental Clinic Dubai',
+    template: '%s | Noor Alzahra',
   },
   description: DEFAULT_DESCRIPTION,
-  keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
@@ -45,6 +44,15 @@ export const metadata: Metadata = {
   },
 };
 
+const ICON_CSS = [
+  '/fonts/fontawesome4/css/font-awesome.css',
+  '/fonts/fontawesome6/css/fontawesome.css',
+  '/fonts/fontawesome6/css/brands.css',
+  '/fonts/fontawesome6/css/solid.css',
+  '/fonts/icofont/icofont.min.css',
+];
+const iconFontScript = `(function(){var s=document.currentScript;${JSON.stringify(ICON_CSS)}.forEach(function(h){var l=document.createElement('link');l.rel='stylesheet';l.href=h;s.parentNode.insertBefore(l,s);});})();`;
+
 export const viewport: Viewport = {
   themeColor: "#0F3A40",
 };
@@ -62,10 +70,14 @@ export default function RootLayout({
         <noscript><link href="/css/bootstrap.min.css" rel="stylesheet" type="text/css" /></noscript>
         <link href="/css/plugins.css" rel="stylesheet" type="text/css" />
         <link href="/css/swiper.css" rel="stylesheet" type="text/css" />
-        <link href="/css/style.css?v=2" rel="stylesheet" type="text/css" />
+        {/* Icon fonts load without holding up the first paint; they used to be @imports in style.css, which blocked it.
+            They are inserted here, before style.css, so the cascade order stays the same. */}
+        <script dangerouslySetInnerHTML={{ __html: iconFontScript }} />
+        <noscript>{ICON_CSS.map((href) => <link key={href} href={href} rel="stylesheet" type="text/css" />)}</noscript>
+        <link href="/css/style.css?v=3" rel="stylesheet" type="text/css" />
         <link id="colors" href="/css/colors/scheme-01.css" rel="stylesheet" type="text/css" />
         <link href="/fonts/nz/fonts.css?v=2" rel="stylesheet" type="text/css" />
-        <link href="/css/noor-theme.css?v=30" rel="stylesheet" type="text/css" />
+        <link href="/css/noor-theme.css?v=33" rel="stylesheet" type="text/css" />
         <script
           dangerouslySetInnerHTML={{
             __html: `

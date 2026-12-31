@@ -70,6 +70,15 @@ export default function StickySocials() {
         <i className="fa-brands fa-instagram"></i>
       </a>
       <a
+        href="https://www.facebook.com/nooralzahramedicalclinic"
+        className="sticky-social-item facebook"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Facebook"
+      >
+        <i className="fa-brands fa-facebook-f"></i>
+      </a>
+      <a
         href="https://www.tiktok.com/@nooralzahramedical?_r=1&_t=ZS-96BGxDw4Njo"
         className="sticky-social-item tiktok"
         target="_blank"

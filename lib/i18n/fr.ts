@@ -158,6 +158,8 @@ const fr: Dict = {
     hours: 'Tous les jours, 10 h 00 – 22 h 30',
     rights: 'Clinique Noor Alzahra. Tous droits réservés.',
     allClinics: "Voir les 3 cliniques",
+    faq: 'Questions fréquentes',
+    blog: 'Blog',
   },
   booking: {
     title: 'Prendre rendez-vous',

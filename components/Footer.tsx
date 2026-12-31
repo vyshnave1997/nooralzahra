@@ -21,6 +21,7 @@ export default function Footer() {
           <p>{t.footer.tagline}</p>
           <div className="nz-social">
             <a href="https://www.instagram.com/nooralzahraclinic?igsh=bW45NWgxNmhuOWM2" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i className="fa-brands fa-instagram" /></a>
+            <a href="https://www.facebook.com/nooralzahramedicalclinic" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><i className="fa-brands fa-facebook-f" /></a>
             <a href="https://www.tiktok.com/@nooralzahramedical?_r=1&_t=ZS-96BGxDw4Njo" target="_blank" rel="noopener noreferrer" aria-label="TikTok"><i className="fa-brands fa-tiktok" /></a>
             <a href="https://wa.me/971562968753" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><i className="fa-brands fa-whatsapp" /></a>
           </div>
@@ -35,6 +36,8 @@ export default function Footer() {
             <li><Link href="/dentists">{t.nav.team}</Link></li>
             <li><Link href="/branches">{t.nav.clinics}</Link></li>
             <li><Link href="/gallery">{t.nav.gallery}</Link></li>
+            <li><Link href="/faq">{t.footer.faq}</Link></li>
+            <li><Link href="/blog">{t.footer.blog}</Link></li>
             <li><Link href="/contact">{t.nav.contact}</Link></li>
           </ul>
         </div>

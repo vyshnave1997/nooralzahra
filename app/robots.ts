@@ -3,9 +3,10 @@ import { SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-static';
 
-/** /robots.txt: everything public is crawlable (search engines and AI assistants); staff and API routes are not. */
+/** /robots.txt: everything public is crawlable (search engines and AI assistants); API routes are not.
+ * /crm is not listed here on purpose: its page says noindex, and search engines can only see that if they may open it. */
 export default function robots(): MetadataRoute.Robots {
-  const disallow = ['/crm', '/chat', '/api/'];
+  const disallow = ['/api/'];
   return {
     rules: [
       { userAgent: '*', allow: '/', disallow },

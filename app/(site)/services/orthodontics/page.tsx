@@ -1,40 +1,32 @@
 import Link from 'next/link';
+import FaqList from '@/components/FaqList';
 import JsonLd from '@/components/JsonLd';
-import { breadcrumbLd, pageMeta } from '@/lib/seo';
+import PageHeader from '@/components/PageHeader';
+import TreatmentGuide from '@/components/TreatmentGuide';
+import { servicesData } from '@/data/services';
+import { metaFor, servicePageLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/services/orthodontics",
-  title: "Orthodontics in Dubai: Braces & Clear Aligners",
-  description: "Straighten teeth and correct your bite with braces or clear aligners at Noor Alzahra, Dubai, with clinics in Al Fahidi, Deira and Dubai Internet City.",
-  keywords: ["orthodontics Dubai","braces Dubai","clear aligners Dubai"],
-});
+export const metadata = metaFor('/services/orthodontics');
+
+const FAQS = [
+  { question: 'What is the best age for braces?', answer: 'Treatment can start at any age. We recommend a first evaluation by age 7, so that problems with growth or spacing can be found early. Many adults have treatment too.' },
+  { question: 'How long does orthodontic treatment take?', answer: 'Most treatments take 12 to 24 months, depending on how much the teeth need to move.' },
+  { question: 'Do braces hurt?', answer: 'Teeth and gums can feel sore for a few days after braces are fitted or adjusted. This usually settles on its own.' },
+  { question: 'Do I need a retainer afterwards?', answer: 'Yes. Teeth tend to move back after treatment, and a retainer keeps them in place. Your dentist will tell you how often to wear it.' },
+];
 
 export default function Orthodontics() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }, { name: 'Orthodontics', path: '/services/orthodontics' }])} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">Orthodontics</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/services">Services</Link></li>
-                <li className="active">Orthodontics</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={servicePageLd(servicesData.find((s) => s.slug === 'orthodontics')!)} />
+      <PageHeader path="/services/orthodontics" />
 
       <section>
         <div className="container">
           <div className="row g-4 gx-5 align-items-center">
             <div className="col-md-3 wow fadeInRight">
               <div className="relative rounded-1 overflow-hidden">
-                <img src="/images/misc/p1.webp" className="w-100" alt="" />
+                <img src="/images/misc/p1-800.webp" width={800} height={1080} className="w-100" alt="" />
                 <div className="de-overlay-gradient-color h-50 top-50"></div>
               </div>
             </div>
@@ -47,13 +39,15 @@ export default function Orthodontics() {
             </div>
             <div className="col-md-3 wow fadeInRight">
               <div className="relative rounded-1 overflow-hidden">
-                <img src="/images/misc/p2.webp" className="w-100" alt="" />
+                <img src="/images/misc/p2-800.webp" width={800} height={1080} className="w-100" alt="" />
                 <div className="de-overlay-gradient-color h-50 top-50"></div>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      <TreatmentGuide slug="orthodontics" />
 
       <section className="bg-color-op-1">
         <div className="container">
@@ -135,11 +129,11 @@ export default function Orthodontics() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".3s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Experienced Team</h5>
-                      <p className="mb-0">Our board-certified orthodontists have years of experience providing top-quality care with the latest techniques and technology in orthodontics.</p>
+                      <p className="mb-0">Our dental team plans each treatment carefully and explains every stage to you.</p>
                     </div>
                   </div>
                 </div>
@@ -147,7 +141,7 @@ export default function Orthodontics() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".4s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Personalized Treatment Plans</h5>
@@ -159,7 +153,7 @@ export default function Orthodontics() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".5s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Comfortable Environment</h5>
@@ -171,7 +165,7 @@ export default function Orthodontics() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".6s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Advanced Technology</h5>
@@ -183,7 +177,7 @@ export default function Orthodontics() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".7s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
                       <h5>Flexible Payment Plans</h5>
@@ -195,11 +189,11 @@ export default function Orthodontics() {
                 <div className="col-md-6 wow fadeInUp" data-wow-delay=".8s">
                   <div className="relative">
                     <span className="abs w-70px p-3 circle bg-color d-block">
-                      <img src="/images/ui/check-white.png" className="w-100" alt="" />
+                      <img src="/images/ui/check-white.png" width={512} height={512} className="w-100" alt="" />
                     </span>
                     <div className="ps-90">
-                      <h5>Proven Results</h5>
-                      <p className="mb-0">We have helped thousands of patients achieve their dream smiles, delivering beautiful, long-lasting results that boost both oral health and confidence.</p>
+                      <h5>Careful Follow-up</h5>
+                      <p className="mb-0">We follow your progress at every visit and use retainers to help keep your teeth in their new position.</p>
                     </div>
                   </div>
                 </div>
@@ -214,7 +208,7 @@ export default function Orthodontics() {
           <div className="container">
             <div className="row">
               <div className="col-lg-6 position-lg-absolute left-half h-100">
-                <div className="image" style={{ backgroundImage: 'url(/images/misc/s2.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
+                <div className="image" style={{ backgroundImage: 'url(/images/misc/s2-800.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
               </div>
               <div className="col-lg-5 offset-lg-7">
                 <div className="py-5 my-5">
@@ -231,11 +225,6 @@ export default function Orthodontics() {
                       <span className="wow fadeInUp">James M.</span>
                     </div>
 
-                    <div className="item">
-                      <i className="icofont-quote-left id-color fs-40 mb-4 wow fadeInUp"></i>
-                      <h3 className="mb-4 wow fadeInUp fs-32">Dr. [Name] explained everything clearly and made me feel at ease about getting braces as an adult. So glad I went for it!</h3>
-                      <span className="wow fadeInUp">Samantha L.</span>
-                    </div>
 
                     <div className="item">
                       <i className="icofont-quote-left id-color fs-40 mb-4 wow fadeInUp"></i>
@@ -260,37 +249,7 @@ export default function Orthodontics() {
 
             <div className="col-lg-7">
               <div className="accordion s2 wow fadeInUp">
-                <div className="accordion-section">
-                  <div className="accordion-section-title" data-tab="#accordion-a1">
-                    How often should I visit the dentist?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a1">It’s recommended to see your dentist every 6 months for a routine check-up and cleaning, unless advised otherwise.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a2">
-                    What should I do in a dental emergency?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a2">
-                    Call our office immediately. We offer same-day emergency care for issues like severe pain, broken teeth, or swelling.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a3">
-                    Do you offer services for kids?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a3">
-                    Absolutely! We provide gentle, friendly pediatric dental care for children of all ages.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a4">
-                    What are my options for replacing missing teeth?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a4">
-                    We offer dental implants, bridges, and dentures depending on your needs and preferences.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a5">
-                    Is teeth whitening safe?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a5">
-                    Yes, when performed by a dental professional, teeth whitening is safe and effective with long-lasting results.
-                  </div>
-                </div>
+                <FaqList items={FAQS} />
               </div>
             </div>
           </div>

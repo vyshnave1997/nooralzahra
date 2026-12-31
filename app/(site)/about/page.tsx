@@ -12,7 +12,7 @@ export default function About() {
         <div className="container relative z-2">
           <div className="row align-items-center">
             <div className="col-lg-12">
-              <h1 className="wow fadeInUp">About Us</h1>
+              <h1 className="wow fadeInUp">About Noor Alzahra Clinic</h1>
               <div className="border-bottom my-3"></div>
               <ul className="crumb wow fadeInDown">
                 <li><Link href="/">Home</Link></li>
@@ -32,7 +32,7 @@ export default function About() {
                   <div className="row g-4">
                     <div className="col-lg-12">
                       <div className=" rounded-1 overflow-hidden wow zoomIn">
-                        <img src="/images/misc/p1.webp" className="w-100 wow scaleIn" alt="" />
+                        <img src="/images/misc/p1-800.webp" width={800} height={1080} className="w-100 wow scaleIn" alt="" />
                       </div>
                     </div>
 
@@ -44,7 +44,7 @@ export default function About() {
 
                     <div className="col-lg-12">
                       <div className=" rounded-1 overflow-hidden wow zoomIn" data-wow-delay=".3s">
-                        <img src="/images/misc/p2.webp" className="w-100 wow scaleIn" alt="" data-wow-delay=".3s" />
+                        <img src="/images/misc/p2-800.webp" width={800} height={1080} className="w-100 wow scaleIn" alt="" data-wow-delay=".3s" />
                       </div>
                     </div>
                   </div>
@@ -56,7 +56,7 @@ export default function About() {
               <div className="me-lg-3">
                 <div className="subtitle s2 mb-3 wow fadeInUp" data-wow-delay=".0s">About Us</div>
                 <h2 className="wow fadeInUp" data-wow-delay=".2s">Creating Confident Smiles Across Dubai</h2>
-                <p className="wow fadeInUp" data-wow-delay=".4s">At Noor Alzahra Clinic, we are dedicated to creating healthy, confident smiles through expert dental care tailored to your individual needs. Located in the heart of Deira, Dubai, our clinic offers a warm, welcoming environment where patients of all ages receive high-quality treatment with compassion and professionalism.</p>
+                <p className="wow fadeInUp" data-wow-delay=".4s">At Noor Alzahra Clinic, we are dedicated to creating healthy, confident smiles through expert dental care tailored to your individual needs. With clinics near Al Ghubaiba Metro in Al Fahidi, in Deira and at a third Dubai location, we offer a warm, welcoming environment where patients of all ages receive high-quality treatment with compassion and professionalism.</p>
                 <ul className="ul-check text-dark cols-2 fw-600 mb-4 wow fadeInUp" data-wow-delay=".6s">
                   <li>Personalized Treatment Plans</li>
                   <li>Gentle Care for Kids and Adults</li>
@@ -76,7 +76,7 @@ export default function About() {
           <div className="row g-4 gx-5 align-items-center">
             <div className="col-lg-6 wow fadeInLeft">
               <div className="rounded-1 overflow-hidden shadow-soft">
-                <img src="/images/owner/owner.jpeg" className="w-100 wow scaleIn" alt="Rajith - Founder" />
+                <img src="/images/owner/owner.jpeg" width={1599} height={900} className="w-100 wow scaleIn" alt="Rajith Rajendran, founder of Noor Alzahra Clinic" />
               </div>
             </div>
             <div className="col-lg-6">
@@ -222,16 +222,16 @@ export default function About() {
               <div className="row g-4 align-items-center">
                 <div className="col-6 text-end">
                   <div className="w-80 rounded-1 overflow-hidden mb-25 wow zoomIn d-inline-block">
-                    <img src="/images/misc/s2.webp" className="w-100 wow scaleIn" alt="" />
+                    <img src="/images/misc/s2-800.webp" width={800} height={800} className="w-100 wow scaleIn" alt="" />
                   </div>
                   <div className="w-100 rounded-1 overflow-hidden mb-25 wow zoomIn d-inline-block">
-                    <img src="/images/misc/s3.webp" className="w-100 wow scaleIn" alt="" />
+                    <img src="/images/misc/s3-800.webp" width={800} height={800} className="w-100 wow scaleIn" alt="" />
                   </div>
                 </div>
 
                 <div className="col-6">
                   <div className="w-100 rounded-1 overflow-hidden mb-25 wow zoomIn d-inline-block">
-                    <img src="/images/misc/p3.webp" className="w-100 wow scaleIn" alt="" />
+                    <img src="/images/misc/p3-800.webp" width={800} height={1080} className="w-100 wow scaleIn" alt="" />
                   </div>
                 </div>
               </div>

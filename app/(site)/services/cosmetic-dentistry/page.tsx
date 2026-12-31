@@ -1,33 +1,23 @@
 import Link from 'next/link';
+import FaqList from '@/components/FaqList';
 import JsonLd from '@/components/JsonLd';
-import { breadcrumbLd, pageMeta } from '@/lib/seo';
+import PageHeader from '@/components/PageHeader';
+import { metaFor, pageLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/services/cosmetic-dentistry",
-  title: "Cosmetic Dentistry in Dubai: Hollywood Smile, Veneers & Whitening",
-  description: "Cosmetic dentistry at Noor Alzahra, Dubai: Hollywood smile, veneers, professional teeth whitening and smile design, planned with you before treatment starts.",
-  keywords: ["cosmetic dentistry Dubai","cosmetic dentist Dubai","smile design Dubai"],
-});
+export const metadata = metaFor('/services/cosmetic-dentistry');
+
+const FAQS = [
+  { question: 'Which cosmetic treatment is right for me?', answer: 'It depends on what you want to change. Whitening changes colour only, bonding repairs small chips and gaps, veneers change colour and shape, and aligners straighten teeth. The dentist will explain the options after an examination.' },
+  { question: 'Do I need healthy teeth before cosmetic treatment?', answer: 'Yes. Decay and gum disease should be treated first, because cosmetic work lasts better on healthy teeth and gums.' },
+  { question: 'Can cosmetic treatment be undone?', answer: 'Some can and some can’t. Whitening fades over time, and bonding can often be changed. Veneers and crowns usually need some enamel to be removed, which is permanent.' },
+  { question: 'How much does cosmetic dentistry cost in Dubai?', answer: 'It depends on the treatment, the materials and the number of teeth. We give you the cost before treatment begins.' },
+];
 
 export default function CosmeticDentistry() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }, { name: 'Cosmetic dentistry', path: '/services/cosmetic-dentistry' }])} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">Cosmetic Dentistry</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/services">Services</Link></li>
-                <li className="active">Cosmetic Dentistry</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={pageLd('/services/cosmetic-dentistry')} />
+      <PageHeader path="/services/cosmetic-dentistry" />
 
       <section>
         <div className="container">
@@ -35,7 +25,7 @@ export default function CosmeticDentistry() {
             <div className="col-lg-7">
               <div className="relative">
                 <div className="w-100 pe-5 pb-5 wow scaleIn">
-                  <img src="/images/misc/l2.webp" className="w-100 rounded-1" alt="" />
+                  <img src="/images/misc/l2-1200.webp" width={1200} height={763} className="w-100 rounded-1" alt="" />
                 </div>
                 <div className="bg-color rounded-1 text-light w-50 p-4 abs end-0 bottom-0 z-2 soft-shadow wow scaleIn" data-wow-delay=".2s">
                   <i className="fa fa-quote-left fs-32 abs"></i>
@@ -90,7 +80,7 @@ export default function CosmeticDentistry() {
             <div className="col-lg-3 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Teeth Whitening</h4>
+                  <h4><Link href="/services/teeth-whitening">Teeth Whitening</Link></h4>
                   <p className="mb-0">Brighten your smile safely with professional whitening that works in just one visit.</p>
                 </div>
               </div>
@@ -99,7 +89,7 @@ export default function CosmeticDentistry() {
             <div className="col-lg-3 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Dental Veneers</h4>
+                  <h4><Link href="/services/hollywood-smile">Dental Veneers</Link></h4>
                   <p className="mb-0">Ultra-thin porcelain shells that cover imperfections and create a flawless smile.</p>
                 </div>
               </div>
@@ -117,7 +107,7 @@ export default function CosmeticDentistry() {
             <div className="col-lg-3 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Smile Makeovers</h4>
+                  <h4><Link href="/services/hollywood-smile">Smile Makeovers</Link></h4>
                   <p className="mb-0">A customized combination of treatments to fully transform and enhance your smile.</p>
                 </div>
               </div>
@@ -144,7 +134,7 @@ export default function CosmeticDentistry() {
             <div className="col-lg-3 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Invisalign &amp; Clear Aligners</h4>
+                  <h4><Link href="/services/orthodontics">Invisalign &amp; Clear Aligners</Link></h4>
                   <p className="mb-0">Straighten teeth discreetly with clear aligners—no brackets or wires needed.</p>
                 </div>
               </div>
@@ -153,7 +143,7 @@ export default function CosmeticDentistry() {
             <div className="col-lg-3 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Metal-Free Crowns</h4>
+                  <h4><Link href="/services/crowns-bridges">Metal-Free Crowns</Link></h4>
                   <p className="mb-0">Restore damaged teeth with all-ceramic crowns that blend seamlessly with your smile.</p>
                 </div>
               </div>
@@ -169,7 +159,7 @@ export default function CosmeticDentistry() {
             <div className="row">
               {/* Image */}
               <div className="col-lg-6 position-lg-absolute left-half h-100">
-                <div className="image" style={{ backgroundImage: 'url(/images/misc/l3.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
+                <div className="image" style={{ backgroundImage: 'url(/images/misc/l3-1200.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
               </div>
               {/* Text */}
               <div className="col-lg-5 offset-lg-7">
@@ -222,37 +212,7 @@ export default function CosmeticDentistry() {
 
             <div className="col-lg-7">
               <div className="accordion s2 wow fadeInUp">
-                <div className="accordion-section">
-                  <div className="accordion-section-title" data-tab="#accordion-a1">
-                    How often should I visit the dentist?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a1">It’s recommended to see your dentist every 6 months for a routine check-up and cleaning, unless advised otherwise.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a2">
-                    What should I do in a dental emergency?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a2">
-                    Call our office immediately. We offer same-day emergency care for issues like severe pain, broken teeth, or swelling.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a3">
-                    Do you offer services for kids?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a3">
-                    Absolutely! We provide gentle, friendly pediatric dental care for children of all ages.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a4">
-                    What are my options for replacing missing teeth?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a4">
-                    We offer dental implants, bridges, and dentures depending on your needs and preferences.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a5">
-                    Is teeth whitening safe?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a5">
-                    Yes, when performed by a dental professional, teeth whitening is safe and effective with long-lasting results.
-                  </div>
-                </div>
+                <FaqList items={FAQS} />
               </div>
             </div>
           </div>

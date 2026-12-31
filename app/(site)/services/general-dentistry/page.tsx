@@ -1,33 +1,23 @@
 import Link from 'next/link';
+import FaqList from '@/components/FaqList';
 import JsonLd from '@/components/JsonLd';
-import { breadcrumbLd, pageMeta } from '@/lib/seo';
+import PageHeader from '@/components/PageHeader';
+import { metaFor, pageLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/services/general-dentistry",
-  title: "General Dentistry in Dubai: Check-ups, Fillings & Cleaning",
-  description: "Everyday dental care in Dubai: check-ups, cleaning, fillings and extractions for the whole family at Noor Alzahra in Al Fahidi and Deira.",
-  keywords: ["general dentist Dubai","dental check-up Dubai","family dentist Deira"],
-});
+export const metadata = metaFor('/services/general-dentistry');
+
+const FAQS = [
+  { question: 'How often should I visit the dentist?', answer: 'Every six months suits many people, but your dentist may suggest a shorter or longer gap depending on your teeth and gums.' },
+  { question: 'What happens at a dental check-up?', answer: 'The dentist examines your teeth, gums and mouth, asks about any problems, takes digital X-rays if they are needed and explains what they find before any treatment starts.' },
+  { question: 'What should I do in a dental emergency?', answer: 'Call the clinic straight away. We offer same-day care for severe pain, broken teeth or swelling. If you have trouble breathing or swallowing, or bleeding that won’t stop, call 998.' },
+  { question: 'Why do my gums bleed when I brush?', answer: 'Bleeding gums are often an early sign of gum disease, caused by plaque along the gum line. Book a check-up and cleaning, and keep brushing gently twice a day.' },
+];
 
 export default function GeneralDentistry() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }, { name: 'General dentistry', path: '/services/general-dentistry' }])} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">General Dentistry</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/services">Services</Link></li>
-                <li className="active">General Dentistry</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={pageLd('/services/general-dentistry')} />
+      <PageHeader path="/services/general-dentistry" />
 
       <section>
         <div className="container">
@@ -35,9 +25,9 @@ export default function GeneralDentistry() {
             <div className="col-lg-6">
               <div className="relative">
                 <div className="w-100 pe-5 pb-5 wow scaleIn">
-                  <img src="/images/misc/l1.webp" className="w-100 rounded-1" alt="" />
+                  <img src="/images/misc/l1-1200.webp" width={1200} height={763} className="w-100 rounded-1" alt="" />
                 </div>
-                <img src="/images/misc/s1.webp" className="w-40 rounded-1 abs end-0 bottom-0 z-2 soft-shadow wow scaleIn" data-wow-delay=".2s" alt="" />
+                <img src="/images/misc/s1-800.webp" className="w-40 rounded-1 abs end-0 bottom-0 z-2 soft-shadow wow scaleIn" data-wow-delay=".2s" alt="" />
               </div>
             </div>
             <div className="col-lg-6">
@@ -55,7 +45,7 @@ export default function GeneralDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Routine Exams & Cleanings</h4>
+                  <h4><Link href="/services/scaling-polishing">Routine Exams & Cleanings</Link></h4>
                   <p className="mb-0">Keep your teeth and gums healthy with regular check-ups and cleanings.</p>
                 </div>
               </div>
@@ -73,7 +63,7 @@ export default function GeneralDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Tooth-Colored Fillings</h4>
+                  <h4><Link href="/services/tooth-filling">Tooth-Colored Fillings</Link></h4>
                   <p className="mb-0">Natural-looking solutions to treat cavities and restore strength to your teeth.</p>
                 </div>
               </div>
@@ -82,7 +72,7 @@ export default function GeneralDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Tooth Extractions</h4>
+                  <h4><Link href="/services/tooth-extraction">Tooth Extractions</Link></h4>
                   <p className="mb-0">Comfortable, gentle removal of damaged or problematic teeth.</p>
                 </div>
               </div>
@@ -91,7 +81,7 @@ export default function GeneralDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Root Canal Therapy</h4>
+                  <h4><Link href="/services/root-canal-treatment">Root Canal Therapy</Link></h4>
                   <p className="mb-0">Save infected teeth with this pain-relieving, tooth-saving procedure.</p>
                 </div>
               </div>
@@ -116,7 +106,7 @@ export default function GeneralDentistry() {
               {/* Image */}
               <div className="col-lg-6 position-lg-absolute right-half h-100">
                 <div className="triangle-bottomright-dark"></div>
-                <div className="image" style={{ backgroundImage: 'url(/images/misc/s5.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
+                <div className="image" style={{ backgroundImage: 'url(/images/misc/s5-800.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
               </div>
               {/* Text */}
               <div className="col-lg-6">
@@ -155,37 +145,7 @@ export default function GeneralDentistry() {
 
             <div className="col-lg-7">
               <div className="accordion s2 wow fadeInUp">
-                <div className="accordion-section">
-                  <div className="accordion-section-title" data-tab="#accordion-a1">
-                    How often should I visit the dentist?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a1">It’s recommended to see your dentist every 6 months for a routine check-up and cleaning, unless advised otherwise.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a2">
-                    What should I do in a dental emergency?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a2">
-                    Call our office immediately. We offer same-day emergency care for issues like severe pain, broken teeth, or swelling.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a3">
-                    Do you offer services for kids?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a3">
-                    Absolutely! We provide gentle, friendly pediatric dental care for children of all ages.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a4">
-                    What are my options for replacing missing teeth?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a4">
-                    We offer dental implants, bridges, and dentures depending on your needs and preferences.
-                  </div>
-                  <div className="accordion-section-title" data-tab="#accordion-a5">
-                    Is teeth whitening safe?
-                  </div>
-                  <div className="accordion-section-content" id="accordion-a5">
-                    Yes, when performed by a dental professional, teeth whitening is safe and effective with long-lasting results.
-                  </div>
-                </div>
+                <FaqList items={FAQS} />
               </div>
             </div>
           </div>

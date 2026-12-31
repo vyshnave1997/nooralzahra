@@ -59,11 +59,11 @@ export const FAQ = [
     id: 'contact',
     match: /\b(phone|telephone|call you|contact|whats ?app|number|email|téléphone|numéro|appeler)\b|هاتف|رقم|واتساب|ايميل|फ़?ोन|नंबर|ഫോൺ|നമ്പർ|വാട്‌?സ്ആപ്പ്/i,
     text: {
-      en: `You can call or WhatsApp the branch nearest you:\n${PHONES}\nEmail: care@nooralzahra.com`,
-      ar: `يمكنك الاتصال أو مراسلة أقرب فرع إليك على واتساب:\n${PHONES}\nالبريد الإلكتروني: care@nooralzahra.com`,
-      hi: `आप अपनी नज़दीकी शाखा को कॉल या WhatsApp कर सकते हैं:\n${PHONES}\nईमेल: care@nooralzahra.com`,
-      ml: `അടുത്തുള്ള ശാഖയിലേക്ക് വിളിക്കുകയോ WhatsApp ചെയ്യുകയോ ചെയ്യാം:\n${PHONES}\nഇമെയിൽ: care@nooralzahra.com`,
-      fr: `Appelez ou écrivez sur WhatsApp à la clinique la plus proche :\n${PHONES}\nE-mail : care@nooralzahra.com`,
+      en: `You can call or WhatsApp the branch nearest you:\n${PHONES}\nEmail: care@nooralzahra.ae`,
+      ar: `يمكنك الاتصال أو مراسلة أقرب فرع إليك على واتساب:\n${PHONES}\nالبريد الإلكتروني: care@nooralzahra.ae`,
+      hi: `आप अपनी नज़दीकी शाखा को कॉल या WhatsApp कर सकते हैं:\n${PHONES}\nईमेल: care@nooralzahra.ae`,
+      ml: `അടുത്തുള്ള ശാഖയിലേക്ക് വിളിക്കുകയോ WhatsApp ചെയ്യുകയോ ചെയ്യാം:\n${PHONES}\nഇമെയിൽ: care@nooralzahra.ae`,
+      fr: `Appelez ou écrivez sur WhatsApp à la clinique la plus proche :\n${PHONES}\nE-mail : care@nooralzahra.ae`,
     },
   },
   {

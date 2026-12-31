@@ -1,33 +1,17 @@
 import Link from 'next/link';
 import JsonLd from '@/components/JsonLd';
-import { breadcrumbLd, pageMeta } from '@/lib/seo';
+import PageHeader from '@/components/PageHeader';
+import TreatmentGuide from '@/components/TreatmentGuide';
+import { servicesData } from '@/data/services';
+import { metaFor, servicePageLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  path: "/services/pediatric-dentistry",
-  title: "Children’s Dentistry in Dubai: Gentle Care for Kids",
-  description: "Friendly, gentle dental care for babies, children and teenagers in Dubai: check-ups, fluoride, sealants and fillings at Noor Alzahra.",
-  keywords: ["pediatric dentist Dubai","kids dentist Dubai","children’s dentist Deira"],
-});
+export const metadata = metaFor('/services/pediatric-dentistry');
 
 export default function PediatricDentistry() {
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }, { name: 'Pediatric dentistry', path: '/services/pediatric-dentistry' }])} />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">Pediatric Dentistry</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/services">Services</Link></li>
-                <li className="active">Pediatric Dentistry</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={servicePageLd(servicesData.find((s) => s.slug === 'pediatric-dentistry')!)} />
+      <PageHeader path="/services/pediatric-dentistry" />
 
       <section className="text-light bg-dark no-top no-bottom overflow-hidden">
         <div className="container-fluid position-relative half-fluid">
@@ -36,7 +20,7 @@ export default function PediatricDentistry() {
               {/* Image */}
               <div className="col-lg-6 position-lg-absolute right-half h-100">
                 <div className="triangle-bottomright-dark"></div>
-                <div className="image" style={{ backgroundImage: 'url(/images/misc/l4.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
+                <div className="image" style={{ backgroundImage: 'url(/images/misc/l4-1200.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
               </div>
               {/* Text */}
               <div className="col-lg-5">
@@ -53,6 +37,8 @@ export default function PediatricDentistry() {
         </div>
       </section>
 
+      <TreatmentGuide slug="pediatric-dentistry" />
+
       <section className="bg-color-op-1">
         <div className="container">
           <div className="row g-4">
@@ -64,7 +50,7 @@ export default function PediatricDentistry() {
             <div className="col-lg-8">
               <ul className="ul-check text-dark fs-24">
                 <li>Kid-friendly and calming environment designed just for children</li>
-                <li>Experienced, board-certified pediatric dentists</li>
+                <li>Dentists experienced in treating children</li>
                 <li>Comfortable treatment rooms with fun themes</li>
                 <li>Parents welcome during exams and treatments</li>
                 <li>Focus on education to build lifelong healthy habits</li>
@@ -89,7 +75,7 @@ export default function PediatricDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Preventive Care</h4>
+                  <h4><Link href="/services/preventive-dentistry">Preventive Care</Link></h4>
                   <p className="mb-0">Protect young teeth with cleanings, fluoride treatments, and dental sealants.</p>
                 </div>
               </div>
@@ -105,7 +91,7 @@ export default function PediatricDentistry() {
             <div className="col-lg-4 col-md-6">
               <div className="border-gray p-40 h-100 rounded-1">
                 <div className="relative wow fadeInUp">
-                  <h4>Tooth-Colored Fillings</h4>
+                  <h4><Link href="/services/tooth-filling">Tooth-Colored Fillings</Link></h4>
                   <p className="mb-0">Natural-looking fillings to repair cavities while keeping your child’s smile bright.</p>
                 </div>
               </div>
@@ -136,17 +122,12 @@ export default function PediatricDentistry() {
             <div className="row">
               {/* Image */}
               <div className="col-lg-6 position-lg-absolute left-half h-100">
-                <div className="image" style={{ backgroundImage: 'url(/images/misc/l5.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
+                <div className="image" style={{ backgroundImage: 'url(/images/misc/l5-1200.webp)', backgroundPosition: 'center', backgroundSize: 'cover' }}></div>
               </div>
               {/* Text */}
               <div className="col-lg-5 offset-lg-7">
                 <div className="py-5 my-5">
                   <div className="owl-single-dots owl-carousel owl-theme">
-                    <div className="item">
-                      <i className="icofont-quote-left id-color fs-40 mb-4 wow fadeInUp"></i>
-                      <h3 className="mb-4 wow fadeInUp fs-32">Dr. Sarah and her team are amazing with kids! My son used to be afraid of the dentist, but now he actually looks forward to his check-ups.</h3>
-                      <span className="wow fadeInUp">Jessica M.</span>
-                    </div>
 
                     <div className="item">
                       <i className="icofont-quote-left id-color fs-40 mb-4 wow fadeInUp"></i>

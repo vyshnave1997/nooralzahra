@@ -3,35 +3,22 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { servicesData } from '@/data/services';
 import JsonLd from '@/components/JsonLd';
-import { SERVICE_KEYWORDS, breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import FaqList from '@/components/FaqList';
+import PageHeader from '@/components/PageHeader';
+import TreatmentGuide from '@/components/TreatmentGuide';
+import { metaFor, servicePageLd } from '@/lib/seo';
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
-  const { slug } = await params;
-  const service = servicesData.find((s) => s.slug === slug);
+type Props = { params: Promise<{ slug: string }> };
 
-  if (!service) {
-    return {
-      title: "Service Not Found",
-    };
-  }
+// These two have their own pages next to this folder.
+const OWN_PAGE = ['orthodontics', 'pediatric-dentistry'];
 
-  return pageMeta({
-    path: `/services/${service.slug}`,
-    title: `${service.title} in Dubai`,
-    description: `${service.shortDescription} ${service.heroDescription}`.slice(0, 300).replace(/\s+\S*$/, '') ,
-    keywords: SERVICE_KEYWORDS[service.slug] || [],
-    image: service.mainImage,
-  });
-}
+export const dynamicParams = false;
+export const generateStaticParams = () =>
+  servicesData.filter((s) => !OWN_PAGE.includes(s.slug)).map((s) => ({ slug: s.slug }));
 
-export function generateStaticParams() {
-  return servicesData.map((service) => ({
-    slug: service.slug,
-  }));
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return metaFor(`/services/${(await params).slug}`);
 }
 
 export default async function ServicePage({
@@ -48,32 +35,8 @@ export default async function ServicePage({
 
   return (
     <>
-      <JsonLd
-        data={[
-          serviceLd(service),
-          ...(service.faqs.length ? [faqLd(service.faqs)] : []),
-          breadcrumbLd([
-            { name: 'Home', path: '/' },
-            { name: 'Services', path: '/services' },
-            { name: service.title, path: `/services/${service.slug}` },
-          ]),
-        ]}
-      />
-      <section id="subheader" className="bg-color-op-1 text-center">
-        <div className="container relative z-2">
-          <div className="row align-items-center">
-            <div className="col-lg-12">
-              <h1 className="wow fadeInUp">{service.title}</h1>
-              <div className="border-bottom my-3"></div>
-              <ul className="crumb wow fadeInDown">
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/services">Services</Link></li>
-                <li className="active">{service.title}</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      <JsonLd data={servicePageLd(service)} />
+      <PageHeader path={`/services/${service.slug}`} />
 
       <section>
         <div className="container">
@@ -103,6 +66,8 @@ export default async function ServicePage({
           </div>
         </div>
       </section>
+
+      <TreatmentGuide slug={service.slug} />
 
       <section className="bg-dark text-light">
         <div className="container">
@@ -210,18 +175,7 @@ export default async function ServicePage({
 
             <div className="col-lg-7">
               <div className="accordion s2 wow fadeInUp">
-                <div className="accordion-section">
-                  {service.faqs.map((faq, index) => (
-                    <div key={index}>
-                      <div className="accordion-section-title" data-tab={`#accordion-a${index}`}>
-                        {faq.question}
-                      </div>
-                      <div className="accordion-section-content" id={`accordion-a${index}`}>
-                        {faq.answer}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <FaqList items={service.faqs} />
               </div>
             </div>
           </div>

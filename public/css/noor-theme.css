@@ -1645,7 +1645,7 @@ html[dir="rtl"] .nz-hero-links a:hover::after { transform: translateX(-2px); }
 }
 @media (max-width: 640px) {
   /* Chat and WhatsApp always show. Instagram and TikTok appear after 80% of the hero (class set by HomeClient). */
-  body.nz-at-hero .sticky-social-item:is(.instagram, .tiktok) { visibility: hidden; opacity: 0; }
+  body.nz-at-hero .sticky-social-item:is(.instagram, .facebook, .tiktok) { visibility: hidden; opacity: 0; }
   /* Room under the hero's own links for the two buttons, and a chat button that stands out on the dark hero. */
   .nz-hero.nz-hero-full { padding-bottom: 88px; }
   body.nz-at-hero .nz-chat-launch { background: var(--nz-teal-deep); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 14px 30px -12px rgba(0, 0, 0, .6); }
@@ -1731,3 +1731,26 @@ html.nz-scroll-lock body { padding-inline-end: var(--nz-scrollbar, 0); }
 .nz-chat-wait i { flex: none; width: 16px; height: 16px; margin-top: 3px; border: 2px solid #E3C48A; border-top-color: #8A5A12; border-radius: 50%; animation: nz-wait 1s linear infinite; }
 @keyframes nz-wait { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .nz-chat-wait i { animation: none; } }
+
+/* ---- Patient guide on treatment pages (components/TreatmentGuide.tsx) and image sizing ---- */
+/* Lets images carry width/height attributes (no layout shift) and still scale with their column. */
+img.w-100:not(.h-100) { height: auto; }
+.nz-rot-word::before { content: attr(data-word); }
+.nz-guide h3 { font-size: 22px; margin-bottom: 14px; }
+.nz-guide-answer { max-width: 75ch; margin-bottom: 40px; padding: 28px 32px; background: var(--nz-mist); border-radius: var(--nz-radius-lg); }
+.nz-guide-answer h2 { font-size: 26px; margin-bottom: 10px; }
+.nz-guide-answer p { margin: 0; color: var(--nz-ink); font-size: 18px; }
+.nz-guide-limits { padding-inline-start: 20px; margin: 0; }
+.nz-guide-limits li { margin-bottom: 6px; }
+.nz-guide-compare { margin-top: 48px; }
+.nz-table-wrap { overflow-x: auto; border: 1px solid var(--nz-line); border-radius: var(--nz-radius); }
+.nz-table { width: 100%; min-width: 560px; border-collapse: collapse; background: var(--nz-white); }
+.nz-table th, .nz-table td { padding: 14px 18px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--nz-line); }
+.nz-table thead { background: var(--nz-pearl); }
+.nz-table th { color: var(--nz-ink); font-weight: 700; }
+.nz-table tbody tr:last-child > * { border-bottom: 0; }
+.nz-guide-foot { margin-top: 40px; max-width: 85ch; }
+.nz-guide-foot p { margin-bottom: 10px; }
+.nz-guide-foot a, .nz-guide-foot a:visited { color: var(--nz-teal-deep); text-decoration: underline; }
+.nz-guide-note { color: var(--nz-muted); font-size: 15px; }
+@media (max-width: 640px) { .nz-guide-answer { padding: 22px 20px; } }
